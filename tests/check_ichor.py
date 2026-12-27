@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,52 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from compiler.driver import blood_path, run
+from compiler.flow import BLOCK, blocks_of
+from compiler.loops import FUNCTION
+
+
+def single_borrow(body):
+    """One mutable borrow on every returning path, outside all cycles."""
+    blocks = blocks_of(body)
+    sites = [label for label, lines in blocks.items() for line in lines
+             if 'call fastcc { ptr, i64 } @blood$std.Vec.view_of_mut_' in line
+             and line.endswith('(ptr %arg_0)')]
+    if (len(sites) != 1 or body.count('Vec.view_of_mut_') != 1
+            or '@__blood_buf_cow_' in body):
+        return False
+    edges = {}
+    for name, lines in blocks.items():
+        if not lines or not lines[-1].startswith(('br ', 'ret ', 'unreachable')):
+            return False
+        edges[name] = re.findall(rf'label %({BLOCK})', lines[-1])
+
+    def reachable(start):
+        seen, work = set(), list(start)
+        while work:
+            node = work.pop()
+            if node not in seen:
+                seen.add(node)
+                if node != sites[0]:
+                    work.extend(edges[node])
+        return seen
+
+    before = reachable(['entry_alloca'])
+    after = reachable(edges[sites[0]])
+    exits = {key for key, code in blocks.items() if code[-1].startswith('ret ')}
+    return bool(sites[0] in before and sites[0] not in after
+                and exits and exits <= after and not exits & before)
+
+
+def check_borrow(blood, pkg, tmp):
+    # ICHOR 0.12 borrows its row once in source. There are no longer any
+    # repeated Vec detach guards for TALOS to version in this function.
+    ir = tmp / 'row-ir'
+    run([blood, 'build', '--release', '--emit', 'ir', '-o', ir], cwd=pkg)
+    rows = [m[2] for path in ir.glob('*.ll') for m in FUNCTION.finditer(path.read_text())
+            if '.Row.write_run$' in m[1]]
+    if len(rows) != 1 or not single_borrow(rows[0]):
+        raise RuntimeError('Missing buffer optimization or single row borrow')
+    print('PASS: Row.write_run borrows once outside its loops', flush=True)
 
 
 def compare(pkg, tmp, inputs, args, required, check_flow=False):
@@ -25,7 +72,7 @@ def compare(pkg, tmp, inputs, args, required, check_flow=False):
         raise RuntimeError('Expected optimizations were not applied')
     if check_flow and not any(line.strip().startswith('flow ') and line.endswith('.Row.write_run')
                               for line in log.splitlines()):
-        raise RuntimeError('Missing interprocedural buffer optimization')
+        check_borrow(blood, pkg, tmp)
     return test, compare_outputs(ref, test, inputs, args)
 
 

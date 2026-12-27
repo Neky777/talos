@@ -30,6 +30,22 @@ The existing Blood frontend and LLVM backend remain required. This release
 has no cross-target support, native C source bundles or general-purpose
 replacement for the Blood CLI. Toolchain upgrades need fresh validation.
 
+## Compile time and proof reuse
+
+The [module editor](compiler/units.py) reads each temporary IR shard once
+per batch and commits changed text after the passes succeed. Iteration
+order determines which functions consume shared optimization budgets.
+Literal searches only select candidates for anchored IR recognizers.
+Specialization keeps quoted names, comments and string data intact and
+reserves existing symbol names before emitting clones or tables.
+
+For unary calls on the original symbolic input, the evaluator remembers
+the last proven interval per callee and depth for that root. A hit still
+charges the original instruction cost and narrows the caller's interval.
+Within one SSA module, up to 4,096 proofs from depth one can also serve
+as root proofs at their exact start and input width. A gap requires a new
+evaluation. A root proof cannot bypass the call-depth limit in a callee.
+
 ## Buffer ownership across calls
 
 [The flow pass](compiler/flow.py) tracks the first 24 bytes of a mutable

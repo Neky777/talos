@@ -16,45 +16,45 @@
 <path stroke="#303237" d="M824.0 108V480"/>
 <text x="824.0" y="92" text-anchor="middle" fill="#b8bbc4">2.5×</text>
 <text x="38" y="131">insert</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 126H766.29"/>
+<path stroke="#ffd067" stroke-width="8" d="M158 126H765.31"/>
 <text x="922" y="131" text-anchor="end">2.37×</text>
-<text x="38" y="159">cldr-hi</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 154H706.31"/>
-<text x="922" y="159" text-anchor="end">2.23×</text>
-<text x="38" y="187">delete</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 182H623.50"/>
-<text x="922" y="187" text-anchor="end">2.05×</text>
+<text x="38" y="159">delete</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 154H726.56"/>
+<text x="922" y="159" text-anchor="end">2.28×</text>
+<text x="38" y="187">cldr-hi</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 182H726.27"/>
+<text x="922" y="187" text-anchor="end">2.28×</text>
 <text x="38" y="215">cldr-10</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 210H603.49"/>
-<text x="922" y="215" text-anchor="end">2.00×</text>
-<text x="38" y="243">erase</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 238H496.82"/>
-<text x="922" y="243" text-anchor="end">1.76×</text>
-<text x="38" y="271">mixed</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 266H420.48"/>
-<text x="922" y="271" text-anchor="end">1.59×</text>
-<text x="38" y="299">cldr-en</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 294H394.23"/>
-<text x="922" y="299" text-anchor="end">1.53×</text>
-<text x="38" y="327">scroll</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 322H379.83"/>
-<text x="922" y="327" text-anchor="end">1.50×</text>
-<text x="38" y="355">progress</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 350H360.64"/>
-<text x="922" y="355" text-anchor="end">1.46×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 210H630.28"/>
+<text x="922" y="215" text-anchor="end">2.06×</text>
+<text x="38" y="243">mixed</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 238H459.41"/>
+<text x="922" y="243" text-anchor="end">1.68×</text>
+<text x="38" y="271">erase</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 266H383.46"/>
+<text x="922" y="271" text-anchor="end">1.51×</text>
+<text x="38" y="299">agent</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 294H363.78"/>
+<text x="922" y="299" text-anchor="end">1.46×</text>
+<text x="38" y="327">russian</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 322H357.35"/>
+<text x="922" y="327" text-anchor="end">1.45×</text>
+<text x="38" y="355">cldr-en</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 350H348.47"/>
+<text x="922" y="355" text-anchor="end">1.43×</text>
 <text x="38" y="383">cldr-ru</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 378H357.05"/>
-<text x="922" y="383" text-anchor="end">1.45×</text>
-<text x="38" y="411">russian</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 406H355.07"/>
-<text x="922" y="411" text-anchor="end">1.44×</text>
-<text x="38" y="439">agent</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 434H341.94"/>
-<text x="922" y="439" text-anchor="end">1.41×</text>
-<text x="38" y="467">repaint</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 462H325.54"/>
-<text x="922" y="467" text-anchor="end">1.38×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 378H336.40"/>
+<text x="922" y="383" text-anchor="end">1.40×</text>
+<text x="38" y="411">scroll</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 406H332.28"/>
+<text x="922" y="411" text-anchor="end">1.39×</text>
+<text x="38" y="439">repaint</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 434H293.51"/>
+<text x="922" y="439" text-anchor="end">1.31×</text>
+<text x="38" y="467">progress</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 462H275.69"/>
+<text x="922" y="467" text-anchor="end">1.27×</text>
 <path stroke="#303237" d="M38 496H922"/>
-<text x="38" y="531" fill="#b8bbc4">Blood release / TALOS 0.4.0-rc1 profiled  ·  21 runs</text>
-<text x="922" y="531" text-anchor="end">Geometric mean  1.68×</text>
+<text x="38" y="531" fill="#b8bbc4">Blood release / TALOS 0.4.0-rc2 profiled  ·  21 runs</text>
+<text x="922" y="531" text-anchor="end">Geometric mean  1.64×</text>
 </g></svg>

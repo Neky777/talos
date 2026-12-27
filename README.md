@@ -6,7 +6,7 @@
   <a href="#build-a-program">Quick start</a> ·
   <a href="OPTIMIZER.md">Inside the optimizer</a> ·
   <a href="ICHOR.md">Build ICHOR</a> ·
-  <a href="bench/flow.md">Benchmarks</a> ·
+  <a href="bench/rc2.md">Benchmarks</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -15,22 +15,26 @@
 TALOS is an experimental optimizing compiler for **Blood on Apple silicon**.
 It uses the Blood frontend and runtime, rewrites LLVM IR with passes
 written in Python, then uses LLVM to generate native executables and static
-libraries. The current version is **0.4.0-rc1**.
+libraries. The current version is **0.4.0-rc2**.
 
 ## Performance on ICHOR
 
-Across 13 [ICHOR library replays](https://github.com/Neky777/ichor/tree/f95a260a1602d658c54ad27a80e0aafa5ad07849),
-the profiled TALOS build processed input **1.68× as fast** as the Blood
-release build on an Apple M1 Pro. This is the geometric mean of the
+**Build time.** On an M1 Pro, rc2 built the unprofiled ICHOR 0.12 static
+library in **3.565 s**, down from **4.949 s** with rc1. All eight builds
+produced byte-identical archives and headers.
+[Reproduce the comparison](bench/README.md#library-build-time) ·
+[Individual runs](bench/results/v04-rc2-build.json)
+
+**Runtime.** Across 13 [ICHOR 0.12 library replays](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267),
+the profiled TALOS build processed input **1.64× as fast** as the Blood
+release build on the same machine. This is the geometric mean of the
 per-workload ratios. Each bar starts at parity (1×).
 
-[![Library speedup by workload, from 1.38× for repaint to 2.37× for insert. The chart links to all measurements.](bench/replays.svg)](bench/flow.md#ichor-library)
+[![Library throughput ratios, from 1.27× for progress to 2.37× for insert.](bench/replays.svg)](bench/rc2.md)
 
-Against profiled TALOS 0.3, the geometric mean was **1.03×**. English CLDR
-took **3.3% longer**. These measurements cover terminal processing. For
-typing latency, see the separate [PTY experiment](bench/flow.md).
-
-[Method and tables](bench/flow.md) · [Raw samples](bench/results/v04-library-repeat.json) · [Reproduce](bench/README.md#how-to-repeat)
+The benchmark measures terminal processing. It includes profile feedback.
+The two TALOS configurations produced the same archive on this engine.
+[Method and tables](bench/rc2.md) · [Raw samples](bench/results/v04-rc2-library-repeat.json) · [Earlier study](bench/flow.md)
 
 ## Build a program
 

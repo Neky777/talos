@@ -1,6 +1,6 @@
 # Using TALOS with ICHOR
 
-TALOS 0.4.0-rc1 was tested with [ICHOR at f95a260](https://github.com/Neky777/ichor/tree/f95a260a1602d658c54ad27a80e0aafa5ad07849)
+TALOS 0.4.0-rc2 was tested with [ICHOR at 7766dba](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267)
 on Apple silicon. The CLI uses a Blood executable. The macOS app links
 `libichor.a` and uses the matching generated `ichor.h`. Rebuilding the CLI
 alone leaves the app unchanged.
@@ -22,9 +22,9 @@ export BLOOD="${BLOOD:-$(command -v blood)}"
 ./talos --version
 ```
 
-The [recorded performance results](bench/flow.md) use ICHOR `f95a260`
-and Blood `d1b78d0b`. For a current build, keep the default branch and
-record the commit you tested.
+The [rc2 build measurements](bench/README.md#library-build-time) use
+ICHOR `7766dba` and Blood `d1b78d0b`. The [older rc1 runtime report](bench/flow.md)
+uses ICHOR `f95a260`. Select the appropriate revision before a comparison.
 
 Use Python 3.9+, Make, Apple Clang and LLVM. The tested setup uses
 Apple Clang 21 and Rust 1.100.1 with the `llvm-tools` component. For
@@ -67,7 +67,9 @@ make check-ichor ICHOR="$ICHOR"
 
 The last command compares against Blood release on malformed and valid
 input, checks PTY and session behavior, and compares Unicode classifier
-outputs. It expects the optimized functions from the tested revision.
+outputs. It requires buffer versioning on the original row writer or
+checks the emitted IR for a single mutable borrow outside the loops on
+ICHOR 0.12. The separate flow fixture still exercises both ownership paths.
 If ICHOR has changed, inspect the compiler log and revalidate any changed
 matches. The code starts in [the driver](compiler/driver.py).
 
@@ -101,7 +103,11 @@ language checks and LLVM for code generation. Keep ICHOR's existing
 
 ## What the measurements cover
 
-The [measurements and raw data](bench/flow.md) cover profiled builds.
+On [the current rc2 build](bench/rc2.md), profiled library throughput
+was 1.64× the Blood release baseline across 13 replays. Both TALOS
+configurations produced identical static archives.
+
+The [rc1 measurements and raw data](bench/flow.md) cover profiled builds.
 Across 13 replays the engine averaged 1.68× Blood release throughput,
 including the effects of profiling. Against profiled TALOS 0.3 the ratio
 was 1.03×. English CLDR took 3.3% longer. At 100 PTYs the relative echo

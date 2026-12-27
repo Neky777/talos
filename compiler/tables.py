@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .ranges import Trace, Unsupported, parse, require
+from .units import BODY, edit, matches, reserved_symbols
 
 
 @dataclass
@@ -94,21 +95,27 @@ def emit(name, table):
 # Rewrite the original shards, including their inline copies. Never feed the
 # analysis toolchain's (possibly newer) LLVM dialect to the platform compiler.
 HEADER = re.compile(r'^(define (?:hidden|internal|available_externally) fastcc (?:noundef )?i(\d+) '
-                    r'@"?(blood\$[\w.$]+)"?\(i(\d+) noundef %arg_0\)[^\n]*\{)\n.*?^\}', re.M | re.S)
+                    r'@"?(blood\$[\w.$]+)"?\(i(\d+) noundef %arg_0\)[^\n]*\{)\n' + BODY + r'^\}', re.M)
+DEFINITION = re.compile(r'^define (?:hidden|internal) [^@\n]*@"?(blood\$[\w.$]+)"?\(', re.M)
 
 
 def optimize(ssa, shards):
+    with edit(shards) as units:
+        return rewrite_units(ssa, units)
+
+
+def rewrite_units(ssa, units):
     # llvm-link can rename internal definitions. Accept only names with a
     # single authoritative definition in the original bundle.
-    definitions = Counter(name for path in shards for name in
-                          re.findall(r'^define (?:hidden|internal) [^@\n]*@"?(blood\$[\w.$]+)"?\(',
-                                     path.read_text(), re.M))
+    definitions = Counter(m[1] for text in units.values() for m in matches(DEFINITION, 'define ', text))
     functions, constants = parse(ssa)
     trace = Trace(functions, constants)
+    reserved = reserved_symbols(units, '.talos.')
     tables = {}
     budget = 256 * 1024
     for name, fn in functions.items():
-        if not fn.input_bits or fn.cost < 6 or definitions[name] != 1:
+        if (not fn.input_bits or fn.cost < 6 or definitions[name] != 1 or
+                f'.talos.{name}.data' in reserved):
             continue
         try:
             runs = trace.partition(name)
@@ -117,11 +124,15 @@ def optimize(ssa, shards):
             table = pack(fn.input_bits, fn.result_bits, runs)
         except (Unsupported, KeyError, IndexError, ZeroDivisionError):
             continue
+        if table.pages and f'.talos.{name}.pages' in reserved:
+            continue
         if table.size <= min(65536, budget):
             tables[name] = table
             budget -= table.size
 
     rewritten = {}
+    if not tables:
+        return rewritten
 
     def lower(m):
         header, result, name, width = m.groups()
@@ -132,9 +143,8 @@ def optimize(ssa, shards):
         rewritten[name] = t.size
         return f'{constants}\n{header}\n{body}\n}}'
 
-    for path in shards:
-        text = path.read_text()
+    for path, text in units.items():
         updated = HEADER.sub(lower, text)
         if text != updated:
-            path.write_text(updated)
+            units[path] = updated
     return rewritten

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import re
 
 from .loops import FUNCTION, VEC, Miss, need
+from .units import edit, matches
 
 REG = r'%[\w.$]+'
 BLOCK = r'(?:"[\w.$]+"|[\w.$]+)'
@@ -157,6 +158,10 @@ def summaries(functions):
         proven.update(added)
 
 
+EXTERNAL = re.compile(r'^(?:declare|define available_externally) [^@\n]*@"?(blood\$[\w.$]+)"?\(', re.M)
+ATTRIBUTES = re.compile(r'^attributes #(\d+) = (.*)$', re.M)
+
+
 def collect(units):
     functions = {}
     counts = Counter()
@@ -164,8 +169,8 @@ def collect(units):
     for text in units.values():
         # A declaration or inline copy in another shard cannot refer to a
         # module-local definition, even if their symbol spellings coincide.
-        external.update(re.findall(r'^(?:declare|define available_externally) [^@\n]*'
-                                   r'@"?(blood\$[\w.$]+)"?\(', text, re.M))
+        for prefix in ('declare ', 'define available_externally '):
+            external.update(m[1] for m in matches(EXTERNAL, prefix, text))
         for m in FUNCTION.finditer(text):
             head = m[0].split('\n', 1)[0]
             if head.startswith('define available_externally '):
@@ -248,7 +253,11 @@ def version(header, body, name, effects, attrs=''):
 
 
 def optimize(paths):
-    units = {p: p.read_text() for p in paths}
+    with edit(paths) as units:
+        return rewrite_units(units)
+
+
+def rewrite_units(units):
     eligible = {p: text for p, text in units.items()
                 if re.search(r'^target triple = "(?:aarch64|arm64|x86_64)-', text, re.M)}
     functions = collect(eligible)
@@ -278,8 +287,8 @@ def optimize(paths):
         return rewritten
 
     for path, text in eligible.items():
-        attributes = dict(re.findall(r'^attributes #(\d+) = (.*)$', text, re.M))
+        attributes = dict(m.groups() for m in matches(ATTRIBUTES, 'attributes #', text))
         changed = FUNCTION.sub(transform, text)
         if changed != text:
-            path.write_text(changed)
+            units[path] = changed
     return changes

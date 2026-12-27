@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
+from .units import BODY, matches
+
 
 class Unsupported(Exception):
     pass
@@ -43,7 +45,8 @@ def require(ok):
 
 
 def integer(value):
-    require(type(value) is int)
+    if type(value) is not int:
+        raise Unsupported
     return value
 
 
@@ -115,19 +118,21 @@ def decode(op):
 
 
 FUNC = re.compile(r'^define (?:hidden|internal) fastcc (?:noundef )?i(1|8|16|32|64) '
-                  r'@"(blood\$[\w.$]+)"\(([^\n]*)\) [^{\n]*\{\n(.*?)^\}', re.M | re.S)
+                  r'@"(blood\$[\w.$]+)"\(([^\n]*)\) [^{\n]*\{\n(' + BODY + r')^\}', re.M)
 ARRAY = re.compile(r'^(@qconst_val_\w+) = hidden constant \[(\d+) x i32\] \[(.*)\], align 4$', re.M)
 
 
 def parse(ssa):
     constants = {}
-    for name, length, items in ARRAY.findall(ssa):
+    for match in matches(ARRAY, '@qconst_val_', ssa):
+        name, length, items = match.groups()
         if int(length) <= 65536 and re.fullmatch(r'i32 -?\d+(?:, i32 -?\d+)*', items):
             values = tuple(typed(t) for t in items.split(', '))
             if len(values) == int(length):
                 constants[name] = values
     functions = {}
-    for bits, name, signature, body in FUNC.findall(ssa):
+    for match in matches(FUNC, 'define ', ssa):
+        bits, name, signature, body = match.groups()
         args = [a.split()[-1] for a in signature.split(', ') if a]
         unary = re.fullmatch(r'i(8|16|32|64) noundef %arg_0', signature)
         if not unary and 'ptr ' not in signature:
@@ -155,6 +160,7 @@ def parse(ssa):
 
 COMPARE = {'eq': operator.eq, 'ne': operator.ne, 'ult': operator.lt,
            'ule': operator.le, 'ugt': operator.gt, 'uge': operator.ge}
+REVERSE = {'ult': 'ugt', 'ule': 'uge', 'ugt': 'ult', 'uge': 'ule'}
 BINARY = {'add': operator.add, 'sub': operator.sub, 'mul': operator.mul,
           'udiv': operator.floordiv, 'and': operator.and_, 'or': operator.or_, 'xor': operator.xor}
 
@@ -163,25 +169,60 @@ class Trace:
     def __init__(self, functions, constants):
         self.functions = functions
         self.constants = constants
+        # Single immutable SSA bundle. Retain bounded proofs for callees
+        # that may themselves be considered for a table later in this pass.
+        self.intervals = {}
 
     def compare(self, pred, bits, a, b):
         if isinstance(b, Symbol):
             a, b = b, a
-            pred = {'ult': 'ugt', 'ule': 'uge', 'ugt': 'ult', 'uge': 'ule'}.get(pred, pred)
+            pred = REVERSE.get(pred, pred)
         b = integer(b)
         if isinstance(a, Symbol):
             modulus = 1 << bits
             a = (self.lo + a.offset) % modulus
-            # Stop at wrap, at equality, or immediately after equality.
-            self.hi = min(self.hi, self.lo + modulus - a)
-            if a <= b:
-                self.hi = min(self.hi, self.lo + max(1, b - a))
+            # Between wraps a increases by one. < and >= change at b,
+            # <= and > at b+1. Only equality tests need both cuts.
+            cut = modulus
+            if a <= b < modulus:
+                if pred in ('ule', 'ugt'):
+                    cut = b + 1
+                elif a < b:
+                    cut = b
+                elif pred in ('eq', 'ne'):
+                    cut = b + 1
+            self.hi = min(self.hi, self.lo + cut - a)
         return int(COMPARE[pred](integer(a), b))
 
     def run(self, name, args, depth=0):
         require(depth <= 12)
         fn = self.functions[name]
         require(len(args) == len(fn.args))
+        if not (depth and fn.input_bits and isinstance(args[0], Symbol) and args[0].offset == 0):
+            return self.evaluate(fn, args, depth)
+
+        # A pure unary callee on the original input can span several shorter
+        # caller intervals. Remember just its last proof at this call depth.
+        # Always debit the full instruction budget, including nested calls.
+        key = name, depth
+        proof = self.proofs.get(key)
+        if proof and proof[0] <= self.lo < proof[1]:
+            _, end, cost, value = proof
+            self.budget -= cost
+            require(self.budget >= 0)
+            self.hi = min(self.hi, end)
+            return value
+        prior, budget = self.hi, self.budget
+        self.hi = self.limit
+        value = self.evaluate(fn, args, depth)
+        self.proofs[key] = self.lo, self.hi, budget - self.budget, value
+        if (depth == 1 and self.limit == 1 << fn.input_bits and
+                len(self.intervals) < 4096):
+            self.intervals[name, self.lo] = self.hi, budget - self.budget, value
+        self.hi = min(prior, self.hi)
+        return value
+
+    def evaluate(self, fn, args, depth):
         env = dict(zip(fn.args, args))
 
         def get(key):
@@ -193,12 +234,13 @@ class Trace:
             self.budget -= len(block)
             require(self.budget >= 0)
             # PHIs on back edges read the same incoming environment.
-            pending = {}
-            for dest, op in block:
-                if op[0] != 'phi':
-                    break
-                pending[dest] = get(op[1][prev])
-            env.update(pending)
+            if block and block[0][1][0] == 'phi':
+                pending = {}
+                for dest, op in block:
+                    if op[0] != 'phi':
+                        break
+                    pending[dest] = get(op[1][prev])
+                env.update(pending)
             for dest, op in block:
                 kind = op[0]
                 if kind == 'phi':
@@ -253,12 +295,21 @@ class Trace:
                 raise Unsupported
 
     def partition(self, name):
-        limit = 1 << self.functions[name].input_bits
+        self.proofs = {}
+        self.limit = 1 << self.functions[name].input_bits
         self.lo, self.budget = 0, 3_000_000
         runs = []
-        while self.lo < limit:
-            self.hi = limit
-            result = self.run(name, [Symbol()])
+        while self.lo < self.limit:
+            # A proof made one call deeper is valid at the root. Never
+            # promote it in the reverse direction or across a gap.
+            proven = self.intervals.get((name, self.lo))
+            if proven is None:
+                self.hi = self.limit
+                result = self.run(name, [Symbol()])
+            else:
+                self.hi, cost, result = proven
+                self.budget -= cost
+                require(self.budget >= 0)
             require(self.hi > self.lo and 0 <= result <= 255)
             if not runs or runs[-1][1] != result:
                 runs.append((self.lo, result))

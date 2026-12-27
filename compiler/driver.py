@@ -11,9 +11,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 from . import flow, loops, specialize, stack, text
-from .tables import optimize
+from .tables import rewrite_units as rewrite_tables
+from .units import edit
 
-VERSION = '0.4.0-rc1'
+VERSION = '0.4.0-rc2'
 
 
 def run(argv, **kwargs):
@@ -71,25 +72,39 @@ def native(shards, flags, out, jobs, profile=()):
     run([clang, *target, '-O3', *shared, *dead, *objects, '-lm', '-o', out])
 
 
-def lower(ssa, shards):
-    tables = optimize(ssa, shards)
+def lower(ssa, units):
+    tables = rewrite_tables(ssa, units)
     for name, size in tables.items():
         print(f'  table  {size:6} B  {name.split("$")[1]}', flush=True)
     print(f'TALOS: {len(tables)} classifiers lowered', flush=True)
 
 
-def lower_loops(shards):
-    changes = loops.optimize(shards)
+def lower_file(path):
+    with edit([path]) as units:
+        lower(units[path], units)
+
+
+def lower_loops(units):
+    changes = loops.rewrite_units(units)
     for name, kind, bits in changes:
         print(f'  loop   {kind:>6} i{bits}  {name}', flush=True)
     print(f'TALOS: {len(changes)} loops versioned', flush=True)
 
 
-def optimize_shards(args, shards):
+def optimize_shards(args, shards, ssa=None):
+    if ssa is None and args.no_loops and args.no_text and args.no_stack and args.no_specialize and args.no_flow:
+        return
+    with edit(shards) as units:
+        if ssa is not None:
+            lower(ssa, units)
+        optimize_units(args, units)
+
+
+def optimize_units(args, units):
     if not args.no_loops:
-        lower_loops(shards)
-    for path in (() if args.no_text and args.no_stack else shards):
-        original = new = path.read_text()
+        lower_loops(units)
+    for path in (() if args.no_text and args.no_stack else units):
+        new = units[path]
         if not args.no_text:
             new, prefixes = text.rewrite(new, probe=not args.no_flow)
             for fn, lanes in prefixes:
@@ -98,13 +113,12 @@ def optimize_shards(args, shards):
             new, promotions = stack.rewrite(new)
             for fn, size in promotions:
                 print(f'  stack  {size:5} B  {fn}', flush=True)
-        if new != original:
-            path.write_text(new)
+        units[path] = new
     if not args.no_specialize:
-        for fn, arg, val, sites in specialize.optimize(shards):
+        for fn, arg, val, sites in specialize.rewrite_units(units):
             print(f'  specialize  {fn}  arg{arg}={val} ({sites} sites)', flush=True)
     if not args.no_flow:
-        for fn, guards, calls in flow.optimize(shards):
+        for fn, guards, calls in flow.rewrite_units(units):
             print(f'  flow   {guards} guards, {calls} direct callees  {fn}', flush=True)
 
 
@@ -162,7 +176,7 @@ def library(args, root, package, output):
     ir = root / 'library.ll'
     run([llvm / 'opt', '-passes=verify,function(sroa,early-cse)', '-S', linked, '-o', ir])
     if not args.no_tables:
-        lower(ir.read_text(), [ir])
+        lower_file(ir)
 
     def codegen(name, flags):
         bc, obj = root / (name + '.bc'), root / (name + '.o')
@@ -227,13 +241,13 @@ def build(args):
         ir = root / 'ir'
         run([args.blood, 'build', '--release', '--emit', 'ir', '-o', ir], cwd=package)
         shards, flags = manifest(ir)
+        ssa = None
         if not args.no_tables:
             llvm = llvm_tools()
             run([llvm / 'llvm-link', *shards, '-o', root / 'all.bc'])
             ssa = read([llvm / 'opt', '-passes=function(sroa,early-cse)', '-S',
                         root / 'all.bc', '-o', '-'])
-            lower(ssa, shards)
-        optimize_shards(args, shards)
+        optimize_shards(args, shards, ssa)
         profile = []
         if args.train:
             print(f'TALOS: profiling {len(args.train)} inputs', flush=True)

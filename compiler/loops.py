@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
+from .units import BODY, edit
+
 
 class Miss(Exception):
     """The candidate isn't in the supported subset."""
@@ -23,7 +25,7 @@ SLOT = r'(%slot_\d+)'
 BASE = r'(%(?:arg|slot)_\d+)'
 INT = r'i(8|16|32|64)'
 VEC = '{ ptr, i64, i64 }'
-FUNCTION = re.compile(r'^define [^\n]+@("?(?:blood\$[\w.$]+)"?)\([^\n]*\{\n(.*?)^}', re.M | re.S)
+FUNCTION = re.compile(r'^define [^\n]+@("?(?:blood\$[\w.$]+)"?)\([^\n]*\{\n(' + BODY + r')^}', re.M)
 LABEL = re.compile(r'^([\w.]+):[^\n]*\n', re.M)
 
 
@@ -504,11 +506,16 @@ def rewrite(text):
 
 
 def optimize(paths: list[Path]):
+    with edit(paths) as units:
+        return rewrite_units(units)
+
+
+def rewrite_units(units):
     changes = []
-    for path in paths:
-        text, local = rewrite(path.read_text())
+    for path, source in units.items():
+        text, local = rewrite(source)
         if local:
             changes.extend(local)
-            path.write_text(text)
+            units[path] = text
     return changes
 

@@ -1,0 +1,39 @@
+{
+  "blood_sources_sha256": "231d61aa420cd55300964bf7c160846f568ec623904f68a8452fcf0eda07b0ec",
+  "compiler_sha256": {
+    "baseline": "d6a6ddd87ecfbe80ce5639c5bb8a57be5429ff719c69bdd3949dd131fdc05250",
+    "current": "8eadd484681c532782d2ff604dd4761728ba671d141b1cd0aee8752f1db1794a"
+  },
+  "order": [
+    "baseline",
+    "current",
+    "current",
+    "baseline",
+    "baseline",
+    "current",
+    "current",
+    "baseline"
+  ],
+  "seconds": {
+    "baseline": [
+      5.736566833,
+      4.853510917,
+      4.837848458,
+      5.043742542
+    ],
+    "current": [
+      3.658732208,
+      3.596252625,
+      3.528230333,
+      3.534083375
+    ]
+  },
+  "median_seconds": {
+    "baseline": 4.948626729500001,
+    "current": 3.565168
+  },
+  "output_sha256": {
+    "ichor.h": "2f4076308e766f100dd6734693681ec5a0ae19c922a567516e9c4ced2594ee63",
+    "libichor.a": "f523e7d1ddad40ba9098c9e6f6cfcdb1704e33fc1817d3128bd1936671b0c030"
+  }
+}

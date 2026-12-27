@@ -3,7 +3,12 @@
 This file tracks development milestones. Measurements refer to the
 toolchain and source revisions recorded in each report.
 
-## Unreleased
+## 0.4.0-rc2
+
+- Batch edits of LLVM shards and reuse bounded interval proofs for pure classifiers. [Building ICHOR 0.12](bench/README.md#library-build-time) took 28% less wall time in a local comparison with rc1.
+- Preserve symbol and instruction boundaries during specialization and skip occupied table and clone names.
+- Validate ICHOR's single-borrow row writer in raw IR and retain the flow test for older writers.
+
 
 - Lead the README with the profiled library comparison, its baseline and the full set of workloads.
 - Document a clean setup with Blood and LLVM installed outside the source trees.
