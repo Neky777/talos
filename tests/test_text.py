@@ -1,5 +1,6 @@
 """End-to-end tests for vectorized prefixes, stack vectors and literal arguments."""
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -103,6 +104,16 @@ class TextTests(unittest.TestCase):
                 self.assertNotEqual(ir, modified)
                 self.assertEqual(text.rewrite(modified), (modified, []))
 
+    def write_library(self, src, *, cow):
+        if cow:
+            program = (ROOT / 'tests/borrowed.blood.in').read_text()
+        else:
+            program = (self.src / 'main.blood').read_text() + (
+                '\n@export("runs_check")\npub fn run_check() -> u8 { main() }\n')
+        (src / 'main.blood').write_text(program)
+        (src / 'package.blood').write_text(
+            'Package { name: "runs", entry: "runs.main", ffi: Ffi { symbols: ["runs_*"] } }\n')
+
     def test_inlined_borrow_and_detach(self):
         # Exercise the library pipeline. The frontend inlines view_of_mut
         # into a quoted exit block, sometimes retaining a detach branch.
@@ -113,14 +124,7 @@ class TextTests(unittest.TestCase):
         for cow in (False, True):
             with self.subTest(cow=cow), tempfile.TemporaryDirectory() as tmp:
                 src = Path(tmp)
-                if cow:
-                    program = (ROOT / 'tests/borrowed.blood.in').read_text()
-                else:
-                    program = (self.src / 'main.blood').read_text() + (
-                        '\n@export("runs_check")\npub fn run_check() -> u8 { main() }\n')
-                (src / 'main.blood').write_text(program)
-                (src / 'package.blood').write_text(
-                    'Package { name: "runs", entry: "runs.main", ffi: Ffi { symbols: ["runs_*"] } }\n')
+                self.write_library(src, cow=cow)
                 subprocess.run([self.blood, 'build', 'runs', '--release', '--emit', 'staticlib',
                                 '--opt', '0', '--lto', 'full', '-o', 'input.a'], cwd=src, check=True)
                 subprocess.run([llvm / 'llvm-link', 'input.a', '-o', 'input.bc'], cwd=src, check=True)
@@ -141,6 +145,43 @@ class TextTests(unittest.TestCase):
                     self.assertIn(old, part)
                     modified = ir.replace(part, part.replace(old, new))
                     self.assertNotIn((fn, 4), text.rewrite(modified)[1], old)
+
+    def test_borrowed_library_preserves_the_other_row(self):
+        # A well-formed vector store can still be wrong if it points at
+        # the shared backing buffer. Run the exported ABI after codegen.
+        try:
+            llvm_tools()
+        except ValueError as error:
+            self.skipTest(str(error))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            src = folder / 'src'
+            src.mkdir()
+            self.write_library(src, cow=True)
+            probe = folder / 'probe.c'
+            probe.write_text('''#include "runs.h"
+#include <stdint.h>
+int main(void) {
+    const uint32_t tags[] = { 0, 256, 0x80000000u };
+    for (unsigned i = 0; i < sizeof(tags)/sizeof(tags[0]); ++i) {
+        for (uint64_t n = 0; n <= 65; ++n) {
+            uint64_t first = n ? (tags[i] | 47u) : 31u;
+            if (runs_check(n, tags[i]) != n + 31 + first) return 1;
+        }
+    }
+    return 0;
+}
+''')
+            for label, flags in [('scalar', ['--no-text']), ('vector', [])]:
+                with self.subTest(label=label):
+                    lib, exe = folder / (label + '.a'), folder / label
+                    log = subprocess.check_output([ROOT / 'talos', 'build', src, '--emit', 'staticlib',
+                                                   '--entry', 'runs', '--emit-header', folder / 'runs.h',
+                                                   '-o', lib, *flags], text=True)
+                    self.assertEqual('4 lanes  runs_runs.Buffer.widen_slice' in log, label == 'vector')
+                    subprocess.run([os.environ.get('CLANG', 'clang'), '-O2', probe, lib, '-o', exe],
+                                   check=True)
+                    subprocess.run([exe], timeout=10, check=True)
 
     def test_probe_requires_a_common_exit_with_no_live_header_values(self):
         blocks = {'head': ['%i = load i64, ptr %slot_1, align 8', 'br i1 %test, label %body, label %done'],
