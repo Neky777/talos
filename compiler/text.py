@@ -1,4 +1,4 @@
-"""Vectorize a byte-range scan, optionally widening each accepted byte into a Vec.
+"""Vectorize a byte-range scan, optionally widening bytes into a Vec or mutable slice.
 
 The first rejected block goes back to Blood at its original index. This
 keeps the break edge, exact byte position, scalar tail and all trap paths.
@@ -6,8 +6,13 @@ keeps the break edge, exact byte position, scalar tail and all trap paths.
 from dataclasses import dataclass
 import re
 
-from .loops import (Cursor, FUNCTION, LABEL, Miss, REG, SLOT, VEC, checked_add,
+from .flow import BLOCK, BRANCH, LABEL, META, REG as SSA, blocks_of
+from .loops import (Cursor, FUNCTION, Miss, REG, SLOT, VEC, checked_add,
                     need, split_blocks, write_pointer)
+from .stack import uses_of
+
+SLICE = '{ ptr, i64 }'
+VIEW = r'blood\$std\.Vec\.view_of_mut_[0-9a-f]+(?:\$[0-9a-f]+)?'
 
 
 @dataclass
@@ -22,6 +27,7 @@ class Prefix:
     offset: str = ''
     tag: str = ''
     cow: bool = False
+    slice: bool = False
     mismatch: str = ''
 
     @property
@@ -86,22 +92,174 @@ def direct_exit(blocks, header, done, mismatch):
         return ''
 
 
+def inline_owner(blocks, site, init, defs, uses, preds):
+    """Trace both fields of an inlined view_of_mut back to one Vec."""
+    def operand(name, pattern):
+        match = re.fullmatch(pattern, defs[name])
+        need(match)
+        return match[1]
+
+    need(re.fullmatch(rf'"{VIEW}\.exit"', site))
+    c = Cursor(blocks, site)
+    ptr, empty, data, join = c.take(rf'({SSA}) = phi ptr \[ @__blood_buf_empty, %({BLOCK}) \], '
+                                    rf'\[ ({SSA}), %({BLOCK}) \]')
+    pair, = c.take(rf'({SSA}) = insertvalue {SLICE} poison, ptr {re.escape(ptr)}, 0')
+    value, length = c.take(rf'({SSA}) = insertvalue {SLICE} {re.escape(pair)}, i64 ({SSA}), 1')
+    need(value == init[1] and blocks[empty] == [f'br label %{site}'])
+    c.exact(init[0])
+
+    # Blood can prove exclusive access and remove the detach arm.
+    # Otherwise prove the capacity guard and both possible data pointers.
+    detached_path = blocks[join] != [f'br label %{site}']
+    need(preds[site] == {empty, join})
+    if detached_path:
+        c = Cursor(blocks, join)
+        base, guard, copy, detach = c.take(rf'{re.escape(data)} = phi ptr \[ ({SSA}), %({BLOCK}) \], '
+                                           rf'\[ ({SSA}), %({BLOCK}) \]')
+        c.exact(f'br label %{site}')
+        c.end()
+        need(len(blocks[guard]) == 2 and preds[join] == {guard, detach} and preds[detach] == {guard})
+    else:
+        base, guard = data, join
+    need(len(preds[empty]) == 1 and preds[empty] == preds[guard])
+    owner = operand(base, r'load ptr, ptr (%arg_\d+), align 8')
+    load = rf'load i64, ptr ({SSA}), align 8'
+
+    def checked_field(label, yes, no, index):
+        branch = BRANCH.fullmatch(blocks[label][-1])
+        need(branch and branch.groups()[1:] == (yes, no))
+        val = operand(branch[1], rf'icmp eq i64 ({SSA}), 0')
+        need(defs[operand(val, load)] == f'getelementptr inbounds {VEC}, ptr {owner}, i64 0, i32 {index}')
+        return val
+
+    size = checked_field(next(iter(preds[empty])), empty, guard, 1)
+    if detached_path:
+        cap = checked_field(guard, detach, join, 2)
+        c = Cursor(blocks, detach)
+        vec = 'poison'
+        for i, item in enumerate((f'ptr {base}', f'i64 {size}', f'i64 {cap}')):
+            vec, = c.take(rf'({SSA}) = insertvalue {VEC} {re.escape(vec)}, {re.escape(item)}, {i}')
+        temp, = c.take(rf'store {VEC} {re.escape(vec)}, ptr ({SSA}), align 8')
+        need(defs[temp] == f'alloca {VEC}, align 8' and len(uses[temp]) == 3)
+        c.take(rf'{SSA} = call ptr @__blood_buf_cow_t_Buf_u32_[a-f0-9]+\(ptr nonnull {re.escape(temp)}, '
+               rf'i64 {re.escape(size)}, i64 {re.escape(size)}, ptr @[\w.]+\)')
+        vec, = c.take(rf'({SSA}) = load {VEC}, ptr {re.escape(temp)}, align 8')
+        c.exact(f'{copy} = extractvalue {VEC} {vec}, 0')
+        c.exact(f'store {VEC} {vec}, ptr {owner}, align 8')
+        c.exact(f'br label %{join}')
+        c.end()
+
+    # The inliner still spills the length through a private local.
+    slot = operand(length, load)
+    need(defs[slot] == 'alloca i64, align 8' and len(uses[slot]) == 2)
+    spill = re.fullmatch(rf'store i64 ({SSA}), ptr {re.escape(slot)}, align 8', META.sub('', uses[slot][0]))
+    need(spill)
+    field = operand(spill[1], load)
+    need(defs[field] == f'getelementptr inbounds {VEC}, ptr {owner}, i64 0, i32 1')
+    return owner
+
+
+def check_slice(body, p, pre, signature):
+    # Reject aliases of local names that the unquoted use lists cannot see.
+    need(not re.search(r'[@%]"[^"\n]*[;\\]', body))
+    blocks = blocks_of(body)
+    uses = uses_of(body)
+    defs, preds, stores = {}, {k: set() for k in blocks}, {}
+    for label, code in blocks.items():
+        need(code)
+        end = code[-1]
+        if branch := BRANCH.fullmatch(end):
+            preds[branch[2]].add(label)
+            preds[branch[3]].add(label)
+        elif re.fullmatch(rf'br label %{BLOCK}', end):
+            preds[end[10:]].add(label)
+        else:
+            need(end == 'unreachable' or end.startswith('ret '))
+        for line in code:
+            need('%"' not in line or line.startswith('br '))
+            name, sep, op = line.partition(' = ')
+            if sep:
+                need(name not in defs)
+                defs[name] = op
+            if store := re.fullmatch(rf'store (?:{SLICE}|i32|i64) [^,]+, ptr {SLOT}, align [48]', line):
+                stores.setdefault(store[1], []).append(label)
+
+    need(len(preds[p.header]) == 2 and pre in preds[p.header] and len(stores[p.dest]) == 1)
+    need(blocks[pre][-1] == f'br label %{p.header}')
+    for line in uses[p.dest]:
+        if init := re.fullmatch(rf'store {SLICE} ({SSA}), ptr {p.dest}, align 8', line):
+            site = stores[p.dest][0]
+            code = blocks[site]
+            need(line in code)
+            prev = code[code.index(line) - 1]
+            call = re.fullmatch(rf'{re.escape(init[1])} = call fastcc {SLICE} '
+                                rf'@(?:"{VIEW}"|{VIEW})\(ptr (%arg_\d+)\)', prev)
+            owner = call[1] if call else inline_owner(blocks, site, init, defs, uses, preds)
+            arg = re.search(rf'ptr noalias nonnull align 8 dereferenceable\((\d{{1,20}})\) {owner}(?=[,)])',
+                            signature)
+            need(arg and int(arg[1]) >= 24)
+        elif field := re.fullmatch(rf'({SSA}) = getelementptr inbounds {SLICE}, ptr {p.dest}, i64 0, i32 1', line):
+            loads = uses[field[1]]
+            need(loads and all(re.fullmatch(rf'{SSA} = load i64, ptr {re.escape(field[1])}, align 8', use)
+                               for use in loads))
+        else:
+            need(re.fullmatch(rf'{SSA} = load (?:{SLICE}|ptr), ptr {p.dest}, align 8'
+                              r'(?:, !(?:alias\.scope|noalias) !\d+)*', line))
+    # Every path to the new loads must have initialized their slots, even
+    # when the very first byte would have taken the scalar break.
+    for slot in filter(None, (p.dest, p.offset, p.tag, p.index, p.limit)):
+        seen, work = set(stores[slot]), [pre]
+        while work:
+            label = work.pop()
+            if label not in seen:
+                need(preds[label] and label != 'entry_alloca')
+                seen.add(label)
+                work.extend(preds[label])
+
+
+def check_trap(blocks, origin, *args):
+    # LLVM may route the checked values through single-input LCSSA phis.
+    branch = BRANCH.fullmatch(blocks[origin][-1])
+    need(branch)
+    c = Cursor(blocks, branch[2])
+    kind = 'bounds' if args else 'integer_overflow'
+    operands = ''
+    for value in args:
+        if ' = phi ' in c.peek():
+            value, = c.take(rf'({SSA}) = phi i64 \[ {value}, %{origin} \]')
+        operands += ', i64 ' + re.escape(value)
+    c.take(rf'call void @__blood_trap_{kind}\(ptr @[\w.]+{operands}\)(?: #\d+)?')
+    c.exact('unreachable')
+    c.end()
+
+
 def match_widen(c, blocks, p, byte, signature):
     x, p.offset = c.local()
     i, slot = c.local()
     need(slot == p.index)
+    add = c.label
     c, at = checked_add(c, blocks, x, i)
     b, slot = c.local(8)
     need(slot == byte)
     wide, = c.take(rf'{REG} = zext i8 {b} to i32')
     mask, p.tag = c.local(32)
     val, = c.take(rf'{REG} = or i32 {mask}, {wide}')
-    _, base = c.take(rf'{REG} = getelementptr inbounds i8, ptr (%arg_\d+), i64 0')
-    p.cow = len(c.lines) == 7
-    p.dest, data, length, cap = c.vec(p.cow)
-    need(p.dest == base and re.search(rf'ptr noalias [^,]* {base}\b', signature))
+    if f' = load {SLICE},' in c.peek():
+        desc, p.dest = c.take(rf'{REG} = load {SLICE}, ptr {SLOT}, align 8')
+        data, = c.take(rf'{REG} = extractvalue {SLICE} {desc}, 0')
+        length, = c.take(rf'{REG} = extractvalue {SLICE} {desc}, 1')
+        p.slice = True
+    else:
+        _, base = c.take(rf'{REG} = getelementptr inbounds i8, ptr (%arg_\d+), i64 0')
+        p.cow = len(c.lines) == 7
+        p.dest, data, length, cap = c.vec(p.cow)
+        need(p.dest == base and re.search(rf'ptr noalias [^,]* {base}\b', signature))
     bad, = c.take(rf'{REG} = icmp uge i64 {at}, {length}')
     _, valid = c.branch(bad)
+    if p.slice:
+        if add != c.label:
+            check_trap(blocks, add)
+        check_trap(blocks, c.label, at, length)
     c = Cursor(blocks, valid)
     if p.cow:
         shared, = c.take(rf'{REG} = icmp eq i64 {cap}, 0')
@@ -134,7 +292,7 @@ def recognize(blocks, header, signature):
         length = None
     ptr, src = c.take(rf'{REG} = getelementptr inbounds i8, ptr (%arg_\d+)_ptr, i64 {i}')
     need(c.peek().endswith(f' = load i8, ptr {ptr}, align 1'))
-    need(re.search(rf'ptr noalias readonly [^,]* {src}_ptr, i64 noundef {src}_len\b', signature))
+    need(re.search(rf'ptr noalias readonly [^,]* {src}_ptr, i64 noundef {src}_len(?=[,)])', signature))
     need((limit or test[1] == src + '_len') and length in (None, src + '_len'))
     c, byte, flag, low, high, mismatch = match_range(c, blocks)
     need(low < high)
@@ -143,6 +301,10 @@ def recognize(blocks, header, signature):
         c = match_widen(c, blocks, p, byte, signature)
         if p.cow:
             p.mismatch = direct_exit(blocks, header, done, mismatch)
+        if p.slice:
+            need(direct_exit(blocks, header, done, mismatch))
+            if length:
+                check_trap(blocks, body, i, length)
     val, slot = c.local()
     need(slot == index)
     inc, = c.take(rf'{REG} = add nuw i64 {val}, 1')
@@ -151,6 +313,8 @@ def recognize(blocks, header, signature):
     # The byte and boolean must have no observers outside this expression.
     # The remaining locals may be read afterwards but cannot escape by address.
     lines = [s for block in blocks.values() for s in block]
+    if p.slice:
+        need(f'{p.dest} = alloca {SLICE}, align 8' in blocks['entry_alloca'])
     slots = [s for s in (index, limit, p.offset, p.tag, byte, flag) if s]
     need(len(set(slots)) == len(slots))
     for slot in slots:
@@ -164,7 +328,8 @@ def recognize(blocks, header, signature):
         elif slot == flag:
             need(len(uses) == 3)
         else:
-            need(all(re.fullmatch(rf'(?:%\w+ = load i{ty}|store i{ty} [^,]+), ptr {slot}, align {ty // 8}', u)
+            value = rf'(?:{SSA}|-?\d+)' if p.slice else r'[^,]+'
+            need(all(re.fullmatch(rf'(?:%\w+ = load i{ty}|store i{ty} {value}), ptr {slot}, align {ty // 8}', u)
                      for u in uses))
     preds = [k for k, b in blocks.items() if b and b[-1] == f'br label %{header}']
     need(len(preds) == 2 and c.label in preds)
@@ -200,10 +365,11 @@ def emit(p, probe=False):
             '~write:',
         ]
     if p.dest:
+        layout = SLICE if p.slice else VEC
         # noalias readonly on the input slice excludes overlap with stores.
         lines += [
             f'%~offset = load i64, ptr {p.offset}, align 8',
-            f'%~lenp = getelementptr {VEC}, ptr {p.dest}, i64 0, i32 1',
+            f'%~lenp = getelementptr {layout}, ptr {p.dest}, i64 0, i32 1',
             '%~len = load i64, ptr %~lenp, align 8',
             '%~gap = sub i64 %~len, %~end',
             '%~fits = icmp uge i64 %~len, %~end',
@@ -272,13 +438,18 @@ def rewrite(text, *, probe=False):
         if 'prefix.' in body or 'icmp ult i8 ' not in body or 'icmp ugt i8 ' not in body:
             return m[0]
         signature = m[0].split('\n', 1)[0]
-        blocks, raw = split_blocks(body)
+        # A preheader may be the quoted exit label of an inlined borrow.
+        # Keep its boundaries identical for analysis and insertion.
+        blocks, raw = split_blocks(body, LABEL)
         changed = set()
         for header, lines in blocks.items():
             if len(lines) not in (3, 4) or 'icmp ult i64' not in lines[-2]:
                 continue
             try:
+                need(re.fullmatch(r'[\w.]+', header))
                 p, pre = recognize(blocks, header, signature)
+                if p.slice:
+                    check_slice(body, p, pre, signature)
                 need(pre not in changed)
                 before, sep, after = raw[pre].rpartition(f'  br label %{header}\n')
                 need(sep and not after.strip())

@@ -6,7 +6,7 @@
   <a href="#build-a-program">Quick start</a> ·
   <a href="OPTIMIZER.md">Inside the optimizer</a> ·
   <a href="ICHOR.md">Build ICHOR</a> ·
-  <a href="bench/rc2.md">Benchmarks</a> ·
+  <a href="bench/rc3.md">Benchmarks</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -15,26 +15,26 @@
 TALOS is an experimental optimizing compiler for **Blood on Apple silicon**.
 It uses the Blood frontend and runtime, rewrites LLVM IR with passes
 written in Python, then uses LLVM to generate native executables and static
-libraries. The current version is **0.4.0-rc2**.
+libraries. The current version is **0.4.0-rc3**.
 
 ## Performance on ICHOR
 
-**Build time.** On an M1 Pro, rc2 built the unprofiled ICHOR 0.12 static
-library in **3.565 s**, down from **4.949 s** with rc1. All eight builds
-produced byte-identical archives and headers.
+**Build time.** On an M1 Pro, rc3 built the unprofiled ICHOR 0.12 static
+library in **3.653 s**, down from **4.891 s** with rc1. Each compiler produced
+a stable archive. Both headers matched and both builds passed native tests.
 [Reproduce the comparison](bench/README.md#library-build-time) ·
-[Individual runs](bench/results/v04-rc2-build.json)
+[Individual runs](bench/results/v04-rc3-build.json)
 
 **Runtime.** Across 13 [ICHOR 0.12 library replays](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267),
-the profiled TALOS build processed input **1.64× as fast** as the Blood
+the profiled TALOS build processed input **1.71× as fast** as the Blood
 release build on the same machine. This is the geometric mean of the
 per-workload ratios. Each bar starts at parity (1×).
 
-[![Library throughput ratios, from 1.27× for progress to 2.37× for insert.](bench/replays.svg)](bench/rc2.md)
+[![Library throughput ratios, from 1.34× for repaint to 2.46× for insert.](bench/replays.svg)](bench/rc3.md)
 
 The benchmark measures terminal processing. It includes profile feedback.
 The two TALOS configurations produced the same archive on this engine.
-[Method and tables](bench/rc2.md) · [Raw samples](bench/results/v04-rc2-library-repeat.json) · [Earlier study](bench/flow.md)
+[Method and tables](bench/rc3.md) · [Raw samples](bench/results/v04-rc3-library-repeat.json) · [Compare rc2 and rc3](bench/rc3.md#same-engine-two-compilers)
 
 ## Build a program
 

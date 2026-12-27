@@ -2,6 +2,17 @@
 
 ## Library build time
 
+[Eight timed builds](results/v04-rc3-build.json) compared the same
+ICHOR 0.12 sources with each version of TALOS. On the M1 Pro the median
+fell from **4.891 s** in rc1 to **3.653 s** in rc3. The new vector path
+changes the machine code. With `--compare-codegen`, all four archives from
+each revision must match each other byte for byte, both revisions must emit
+identical C headers, and both archives must pass the native tests. Verification
+runs outside the timed builds. Omitting the flag requires identical machine
+code across revisions, as in the [earlier rc2 run](results/v04-rc2-build.json).
+
+### Earlier rc2 comparison
+
 [Eight timed builds](results/v04-rc2-build.json) on Apple M1 Pro, macOS
 27.0.1 arm64, Python 3.9.6 and Blood 0.0.23. Two ABBA rounds used the same
 temporary copy of ICHOR 0.12, a new output directory for each run and
@@ -14,12 +25,14 @@ library and C header after each run, outside the timer.
 | 0.4.0-rc1 (`45d442f`) | 4.949 s |
 | 0.4.0-rc2 | 3.565 s |
 
-For a repeat, use a clean ICHOR checkout at `7766dba`, the toolchain in the
+### Reproduce the rc3 comparison
+
+Use a clean ICHOR checkout at `7766dba`, the toolchain in the
 [ICHOR guide](../ICHOR.md) and a fresh path for the baseline checkout.
 
 ```sh
 git worktree add --detach ../talos-rc1 45d442f813f807bf0dcc52bdf53a22073ab3997b
-python3 bench/build_time.py "$ICHOR" ../talos-rc1
+python3 bench/build_time.py "$ICHOR" ../talos-rc1 --compare-codegen
 git worktree remove ../talos-rc1
 ```
 
@@ -28,7 +41,7 @@ latency have separate benchmarks below.
 
 ## Runtime measurements
 
-See [the ICHOR 0.12 results](rc2.md), [TALOS 0.4 rc1](flow.md) for the ownership pass, [0.3](text.md) for byte
+See [rc3 and its paired replays](rc3.md), [rc2](rc2.md), [TALOS 0.4 rc1](flow.md) for the ownership pass, [0.3](text.md) for byte
 scans and [0.2](loops.md) for bulk loops. The tables below preserve the
 **0.1** baseline. The current commands compare against 0.3 and also measure
 the ASCII scanner. To select the 0.1 optimization set manually, pass

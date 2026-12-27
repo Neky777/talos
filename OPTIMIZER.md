@@ -82,6 +82,21 @@ four bytes before writing one full vector. The first rejected block goes
 back to the scalar loop at its original index. The guard respects the
 input slice length, output bounds, overflow and copy-on-write conditions.
 
+TALOS also recognizes a mutable slice obtained from `Vec.view_of_mut`.
+The borrow stays in the original program. Its descriptor must be private
+and initialized on every path into the loop. The pass checks both the direct
+call and the inlined form, including the empty buffer and, when present,
+the capacity check and detach. The input must be read-only and disjoint
+from the writes. The guard checks the available length before computing
+the destination pointer. A short buffer, an incomplete group of four bytes
+or a rejected byte returns control to the original loop, which retains
+the exact bounds and overflow traps. Unknown IR shapes keep the scalar code.
+
+The [prefix test](tests/test_text.py) checks every byte value, tails,
+source and destination offsets, out-of-range paths and descriptor escapes.
+The static-library cases also run LLVM verification after transforming
+both shapes of the inlined borrow.
+
 The [stack pass](compiler/stack.py) follows a local zero-initialized
 vector's descriptor, storage and element pointers. It accepts constant
 sizes with only ordinary integer accesses and matching frees. It budgets

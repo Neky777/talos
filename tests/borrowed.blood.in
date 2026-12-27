@@ -1,0 +1,31 @@
+namespace runs
+
+struct Buffer {
+    cells: Vec<u32>
+    tag: u64 = 0
+}
+
+@inline(never)
+fn Buffer.widen_slice(mut out: Buffer, x: u64, data: [u8], start: u64, limit: u64, tag: u32) -> u64 {
+    let cells = out.cells.view_of_mut()
+    let i = start
+    while i < limit {
+        let b = data[i]
+        if b < 32 || b > 126 { break }
+        cells[x + i] = tag | b.to_u32()
+        i += 1
+    }
+    i
+}
+
+@export("runs_check")
+pub fn run_check(n: u64, tag: u32) -> u64 {
+    let rows = Vec.new<Buffer>()
+    rows.push(Buffer { cells: Vec.filled<u32>(n + 2, 31) })
+    rows.push(rows[0].clone())
+    let input = Vec.filled<u8>(n, 47)
+    let used = rows[0].widen_slice(0, input.view_of(), 0, n, tag)
+    used + rows[1].cells[0].to_u64() + rows[0].cells[0].to_u64()
+}
+
+pub fn main() -> u8 { 0 }

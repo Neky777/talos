@@ -1,0 +1,45 @@
+{
+  "blood_sources_sha256": "231d61aa420cd55300964bf7c160846f568ec623904f68a8452fcf0eda07b0ec",
+  "compiler_sha256": {
+    "baseline": "d6a6ddd87ecfbe80ce5639c5bb8a57be5429ff719c69bdd3949dd131fdc05250",
+    "current": "4dd0a72908b952b1a9ba2be32ef874b0122524fad26d05c5c06cf98c16e9a3f7"
+  },
+  "order": [
+    "baseline",
+    "current",
+    "current",
+    "baseline",
+    "baseline",
+    "current",
+    "current",
+    "baseline"
+  ],
+  "seconds": {
+    "baseline": [
+      5.899063791,
+      4.894754667,
+      4.887318417,
+      4.809645833
+    ],
+    "current": [
+      3.657580667,
+      3.648823542,
+      3.67127975,
+      3.598384041
+    ]
+  },
+  "median_seconds": {
+    "baseline": 4.891036542,
+    "current": 3.6532021045
+  },
+  "output_sha256": {
+    "baseline": {
+      "ichor.h": "2f4076308e766f100dd6734693681ec5a0ae19c922a567516e9c4ced2594ee63",
+      "libichor.a": "f523e7d1ddad40ba9098c9e6f6cfcdb1704e33fc1817d3128bd1936671b0c030"
+    },
+    "current": {
+      "ichor.h": "2f4076308e766f100dd6734693681ec5a0ae19c922a567516e9c4ced2594ee63",
+      "libichor.a": "18d4dc670963a50cdaba3dc2b346a86afff3136ee77332b1ca7382c01f807d9c"
+    }
+  }
+}

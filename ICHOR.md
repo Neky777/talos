@@ -1,6 +1,6 @@
 # Using TALOS with ICHOR
 
-TALOS 0.4.0-rc2 was tested with [ICHOR at 7766dba](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267)
+TALOS 0.4.0-rc3 was tested with [ICHOR at 7766dba](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267)
 on Apple silicon. The CLI uses a Blood executable. The macOS app links
 `libichor.a` and uses the matching generated `ichor.h`. Rebuilding the CLI
 alone leaves the app unchanged.
@@ -22,7 +22,7 @@ export BLOOD="${BLOOD:-$(command -v blood)}"
 ./talos --version
 ```
 
-The [rc2 build measurements](bench/README.md#library-build-time) use
+The [rc3 build measurements](bench/README.md#library-build-time) use
 ICHOR `7766dba` and Blood `d1b78d0b`. The [older rc1 runtime report](bench/flow.md)
 uses ICHOR `f95a260`. Select the appropriate revision before a comparison.
 
@@ -69,7 +69,8 @@ The last command compares against Blood release on malformed and valid
 input, checks PTY and session behavior, and compares Unicode classifier
 outputs. It requires buffer versioning on the original row writer or
 checks the emitted IR for a single mutable borrow outside the loops on
-ICHOR 0.12. The separate flow fixture still exercises both ownership paths.
+ICHOR 0.12. The compiler now checks a mutable slice before widening the
+ASCII prefix of a row. The separate flow fixture still exercises both ownership paths.
 If ICHOR has changed, inspect the compiler log and revalidate any changed
 matches. The code starts in [the driver](compiler/driver.py).
 
@@ -103,8 +104,8 @@ language checks and LLVM for code generation. Keep ICHOR's existing
 
 ## What the measurements cover
 
-On [the current rc2 build](bench/rc2.md), profiled library throughput
-was 1.64× the Blood release baseline across 13 replays. Both TALOS
+On [the current rc3 build](bench/rc3.md), profiled library throughput
+was 1.71× the Blood release baseline across 13 replays. Both TALOS
 configurations produced identical static archives.
 
 The [rc1 measurements and raw data](bench/flow.md) cover profiled builds.

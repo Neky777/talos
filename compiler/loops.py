@@ -454,8 +454,8 @@ def fast_path(p):
     return '\n'.join(lines).replace('%~', '%' + prefix)
 
 
-def split_blocks(body):
-    labels = list(LABEL.finditer(body))
+def split_blocks(body, label_pattern=LABEL):
+    labels = list(label_pattern.finditer(body))
     blocks, raw = {}, {}
     for i, m in enumerate(labels):
         stop = labels[i + 1].start() if i + 1 < len(labels) else len(body)

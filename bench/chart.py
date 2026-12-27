@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import geometric_mean, median
 
 bench = Path(__file__).resolve().parent
-series = json.loads((bench / "results/v04-rc2-library-repeat.json").read_text())
+series = json.loads((bench / "results/v04-rc3-library-repeat.json").read_text())
 
 
 def ratio(case):

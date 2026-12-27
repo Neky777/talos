@@ -3,6 +3,17 @@
 This file tracks development milestones. Measurements refer to the
 toolchain and source revisions recorded in each report.
 
+## 0.4.0-rc3
+
+- Widen four accepted bytes at a time when the compiler proves that the
+  destination is a private mutable slice. Preserve the scalar restart
+  position, bounds checks and copy-on-write behavior.
+- Track quoted preheader labels in inlined code. Exercise both forms of
+  `Vec.view_of_mut` in the static library tests.
+- [Compare the packaged libraries](bench/rc3.md#same-engine-two-compilers)
+  on 19 replays of the same engine. The build timer can also compare
+  different code generation with native ABI checks for both outputs.
+
 ## 0.4.0-rc2
 
 - Batch edits of LLVM shards and reuse bounded interval proofs for pure classifiers. [Building ICHOR 0.12](bench/README.md#library-build-time) took 28% less wall time in a local comparison with rc1.

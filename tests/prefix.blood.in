@@ -24,6 +24,19 @@ fn widen(mut out: Vec<u32>, x: u64, data: [u8], start: u64, limit: u64, tag: u32
 }
 
 @inline(never)
+fn widen_slice(mut out: Vec<u32>, x: u64, data: [u8], start: u64, limit: u64, tag: u32) -> u64 {
+    let cells = out.view_of_mut()
+    let i = start
+    while i < limit {
+        let b = data[i]
+        if b < 32 || b > 126 { break }
+        cells[x + i] = tag | b.to_u32()
+        i += 1
+    }
+    i
+}
+
+@inline(never)
 fn histogram(data: [u8]) -> u64 {
     let hist = Vec.filled<u32>(256, 0)
     for v in data { hist[v.to_u64()] += 1 }
@@ -58,9 +71,12 @@ pub fn main() -> u8 {
             let out = Vec.filled<u32>(n + 5, 3)
             let count = widen(mut out, 2, input.view_of(), 1, n + 2, 0x80000000)
             if count != result || out[2] != 3 || out[n + 4] != 3 { return 2u8 }
+            let cells = Vec.filled<u32>(n + 5, 3)
+            let end = widen_slice(mut cells, 2, input.view_of(), 1, n + 2, 0x80000000)
+            if end != result || cells[2] != 3 || cells[n + 4] != 3 { return 9u8 }
             for j in 1..(n + 2) {
                 let want = if j < expected { 0x80000000u32 | input[j].to_u32() } else { 3u32 }
-                if out[j + 2] != want { return 3u8 }
+                if out[j + 2] != want || cells[j + 2] != want { return 3u8 }
             }
             if histogram(input.view_of()) != (n + 1) * 65 + v { return 4u8 }
             if choose(v, n, true) != v || choose(v, n, false) != n { return 5u8 }
@@ -73,5 +89,18 @@ pub fn main() -> u8 {
     let empty = Vec.new<u32>()
     if widen(mut empty, 0xffffffffffffffff, stop.view_of(), 1, 999, 1) != 1 { return 7u8 }
     if saved[7] != 91 || saved[1] != 0 { return 8u8 }
+    if widen_slice(mut empty, 0xffffffffffffffff, stop.view_of(), 1, 999, 1) != 1 { return 10u8 }
+    // U+1F600 begins inside the second group. Only seven cells are writable.
+    let utf = Vec.filled<u8>(15, 65)
+    utf[9] = 0xf0
+    utf[10] = 0x9f
+    utf[11] = 0x98
+    utf[12] = 0x80
+    let short = Vec.filled<u32>(10, 7)
+    if widen_slice(mut short, 1, utf.view_of(), 2, 999, 256) != 9 { return 11u8 }
+    if short[2] != 7 || short[3] != 321 || short[9] != 321 { return 12u8 }
+    let full = Vec.filled<u32>(16, 7)
+    if widen_slice(mut full, 1, utf.view_of(), 2, 15, 256) != 9 { return 13u8 }
+    if full[9] != 321 || full[10] != 7 || full[15] != 7 { return 14u8 }
     0u8
 }

@@ -1,4 +1,4 @@
-"""Measure unprofiled ICHOR library builds, checking every byte of both outputs."""
+"""Measure unprofiled ICHOR library builds and verify the outputs outside the timer."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,7 @@ def digest(paths):
     return result.hexdigest()
 
 
-def measure(source, reference, root):
+def measure(source, reference, root, *, compare_codegen=False):
     drivers = {'baseline': reference.resolve(), 'current': Path(__file__).resolve().parents[1]}
     if drivers['baseline'].samefile(drivers['current']):
         raise ValueError('Use a separate baseline checkout')
@@ -33,7 +33,7 @@ def measure(source, reference, root):
                  for label, repo in drivers.items()}
     order = ['baseline', 'current', 'current', 'baseline'] * 2
     seconds = {label: [] for label in drivers}
-    expected = None
+    expected = {}
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
     for i, label in enumerate(order):
         dest = root / str(i)
@@ -45,19 +45,35 @@ def measure(source, reference, root):
         subprocess.run(command, env=env, stdout=subprocess.DEVNULL, check=True)
         seconds[label].append((time.perf_counter_ns() - start) / 1e9)
         outputs = {path.name: path.read_bytes() for path in (header, lib)}
-        if expected is None:
-            expected = outputs
-        if outputs != expected:
+        key = label if compare_codegen else 'both'
+        if outputs != expected.setdefault(key, outputs):
             raise RuntimeError(f'Archive or ABI header differed in build {i + 1} ({label})')
+    if compare_codegen:
+        if expected['baseline']['ichor.h'] != expected['current']['ichor.h']:
+            raise RuntimeError('The two builds expose different C headers')
+        # Each revision is byte-stable. Exercise both distinct libraries
+        # via the same public ABI after all eight timed builds.
+        for label in drivers:
+            folder = root / str(order.index(label))
+            probe = folder / 'native'
+            subprocess.run(['clang', '-O2', '-I', folder, source / 'tests/native.c',
+                            folder / 'libichor.a', '-o', probe], check=True)
+            subprocess.run([probe], check=True, stdout=subprocess.DEVNULL)
+    hashes = {key: {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+              for key, files in expected.items()}
     return dict(blood_sources_sha256=inputs, compiler_sha256=compilers, order=order,
                 seconds=seconds, median_seconds={k: statistics.median(v) for k, v in seconds.items()},
-                output_sha256={k: hashlib.sha256(v).hexdigest() for k, v in expected.items()})
+                output_sha256=hashes if compare_codegen else hashes['both'])
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ichor', type=Path)
     parser.add_argument('baseline', type=Path, help='Trusted baseline TALOS checkout')
+    parser.add_argument('--compare-codegen', action='store_true',
+                        help='Allow different machine code between revisions, require stable repeats, '
+                             'identical headers and native tests for both archives')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
-        print(json.dumps(measure(args.ichor, args.baseline, Path(work)), indent=2))
+        print(json.dumps(measure(args.ichor, args.baseline, Path(work),
+                                 compare_codegen=args.compare_codegen), indent=2))

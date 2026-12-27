@@ -14,7 +14,7 @@ from . import flow, loops, specialize, stack, text
 from .tables import rewrite_units as rewrite_tables
 from .units import edit
 
-VERSION = '0.4.0-rc2'
+VERSION = '0.4.0-rc3'
 
 
 def run(argv, **kwargs):
