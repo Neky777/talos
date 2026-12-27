@@ -1,0 +1,59 @@
+namespace ascii
+
+// Locate printable ASCII runs in a byte stream. Offsets start at zero.
+// If two runs tie, retain the first one.
+@derive(std.Json)
+struct Report {
+    bytes: u64 = 0
+    printable: u64 = 0
+    runs: u64 = 0
+    longest: u64 = 0
+    offset: u64 = 0
+}
+
+fn scan(mut report: Report, data: [u8], carry: u64) -> u64 {
+    let pending = carry
+    let i = 0u64
+    while i < data.len() {
+        let start = i
+        while i < data.len() {
+            let b = data[i]
+            if b < 32 || b > 126 { break }
+            i += 1
+        }
+        if i > start {
+            if pending == 0 { report.runs += 1 }
+            let n = i - start
+            report.printable += n
+            pending += n
+            if pending > report.longest {
+                report.longest = pending
+                report.offset = report.bytes + i - pending
+            }
+        }
+        if i < data.len() {
+            pending = 0
+            i += 1
+        }
+    }
+    report.bytes += data.len()
+    pending
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let report = Report {}
+        let buf = std.bytes.Bytes.with_capacity(65536)
+        let pending = 0u64
+        try {
+            while std.sys.Stdio.read_in(mut buf)? > 0 {
+                pending = scan(mut report, buf, pending)
+                buf.clear()
+            }
+            let out = std.json.encode(report)
+            out.push("\n")
+            std.sys.Stdio.write_out(out)?
+        } catch { std.sys.IoError { .. } => { return 1u8 } }
+        0u8
+    }
+}

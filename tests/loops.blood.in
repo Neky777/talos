@@ -1,0 +1,67 @@
+@inline(never)
+fn copyBITS(mut out: Vec<TYPE>, data: Vec<TYPE>, lo: u64, hi: u64) {
+    for i in lo..hi { out.push(data[i]) }
+}
+
+@inline(never)
+fn mapBITS(mut out: Vec<TYPE>, data: [TYPE], lo: u64, hi: u64, mask: TYPE) {
+    for i in lo..hi { out.push(data[i] OP mask) }
+}
+
+@inline(never)
+fn fillBITS(mut out: Vec<TYPE>, lo: u64, hi: u64, mask: TYPE) {
+    for i in lo..hi { out[i] = mask }
+}
+
+@inline(never)
+fn leftBITS(mut out: Vec<TYPE>, lo: u64, hi: u64, d: u64) {
+    for i in lo..hi { out[i] = out[i + d] }
+}
+
+@inline(never)
+fn rightBITS(mut out: Vec<TYPE>, lo: u64, hi: u64, d: u64) -> u64 {
+    let i = hi
+    while i > lo + d {
+        i -= 1
+        out[i] = out[i - d]
+    }
+    i
+}
+
+@inline(never)
+fn checkBITS(n: u64, cap: u64, mask: TYPE) -> bool {
+    let src = Vec.with_capacity<TYPE>(n + 2)
+    for i in 0..(n + 2) { src.push(CONVERT) }
+    let copy = Vec.with_capacity<TYPE>(cap)
+    let mapped = Vec.with_capacity<TYPE>(cap)
+    copy.push(11)
+    mapped.push(12)
+    copyBITS(mut copy, src, 1, n + 1)
+    mapBITS(mut mapped, src.view_of(), 1, n + 1, mask)
+    copyBITS(mut copy, src, 2, 1)
+    mapBITS(mut mapped, src.view_of(), 1, 0, mask)
+    let filled = Vec.filled<TYPE>(n + 2, 15)
+    fillBITS(mut filled, 1, n + 1, mask)
+    fillBITS(mut filled, 1, 0, mask)
+    if copy.len() != n + 1 || mapped.len() != n + 1 { return false }
+    if copy[0] != 11 || mapped[0] != 12 || filled[0] != 15 || filled[n+1] != 15 { return false }
+    for j in 1..(n + 1) {
+        if copy[j] != src[j] || mapped[j] != (src[j] OP mask) || filled[j] != mask { return false }
+    }
+    for d in 0..(n + 1) {
+        let moving = Vec.with_capacity<TYPE>(n + 2)
+        copyBITS(mut moving, src, 0, n + 2)
+        let stop = rightBITS(mut moving, 1, n + 1, d)
+        if stop != 1 + d { return false }
+        for j in 0..(n + 2) {
+            let k = if j > d && j <= n { j - d } else { j }
+            if moving[j] != src[k] { return false }
+        }
+        leftBITS(mut moving, 1, n + 1 - d, d)
+        for j in 0..(n + 2) {
+            let k = if j > n - d && j > d && j <= n { j - d } else { j }
+            if moving[j] != src[k] { return false }
+        }
+    }
+    true
+}

@@ -1,0 +1,77 @@
+namespace runs
+
+@inline(never)
+fn scan(data: [u8], start: u64) -> u64 {
+    let i = start
+    while i < data.len() {
+        let b = data[i]
+        if b < 32 || b > 126 { break }
+        i += 1
+    }
+    i
+}
+
+@inline(never)
+fn widen(mut out: Vec<u32>, x: u64, data: [u8], start: u64, limit: u64, tag: u32) -> u64 {
+    let i = start
+    while i < limit {
+        let b = data[i]
+        if b < 32 || b > 126 { break }
+        out[x + i] = tag | b.to_u32()
+        i += 1
+    }
+    i
+}
+
+@inline(never)
+fn histogram(data: [u8]) -> u64 {
+    let hist = Vec.filled<u32>(256, 0)
+    for v in data { hist[v.to_u64()] += 1 }
+    let total = 0u64
+    for i in 0..256 { total += hist[i].to_u64() * i }
+    total
+}
+
+@inline(never)
+fn choose(a: u64, b: u64, first: bool) -> u64 {
+    if first { return a }
+    b
+}
+
+@inline(never)
+fn keep() -> Vec<u32> {
+    let v = Vec.filled<u32>(16, 0)
+    v[7] = 91
+    move v
+}
+
+pub fn main() -> u8 {
+    let saved = keep()
+    for n in 0..68 {
+        let input = Vec.filled<u8>(n + 2, 65)
+        for v in 0..256 {
+            input[n + 1] = v.to_u8()
+            let good = v >= 32 && v <= 126
+            let expected = if good { n + 2 } else { n + 1 }
+            let result = scan(input.view_of(), 1)
+            if result != expected || scan(input.view_of(), n + 2) != n + 2 { return 1u8 }
+            let out = Vec.filled<u32>(n + 5, 3)
+            let count = widen(mut out, 2, input.view_of(), 1, n + 2, 0x80000000)
+            if count != result || out[2] != 3 || out[n + 4] != 3 { return 2u8 }
+            for j in 1..(n + 2) {
+                let want = if j < expected { 0x80000000u32 | input[j].to_u32() } else { 3u32 }
+                if out[j + 2] != want { return 3u8 }
+            }
+            if histogram(input.view_of()) != (n + 1) * 65 + v { return 4u8 }
+            if choose(v, n, true) != v || choose(v, n, false) != n { return 5u8 }
+            if choose(v, n, good) != (if good { v } else { n }) { return 6u8 }
+        }
+    }
+    // The first control byte stops the scan. Later accesses would be out
+    // of bounds or overflow, so a failed vector guard must stay scalar.
+    let stop = Vec.filled<u8>(20, 0)
+    let empty = Vec.new<u32>()
+    if widen(mut empty, 0xffffffffffffffff, stop.view_of(), 1, 999, 1) != 1 { return 7u8 }
+    if saved[7] != 91 || saved[1] != 0 { return 8u8 }
+    0u8
+}

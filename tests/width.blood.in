@@ -1,0 +1,26 @@
+namespace ichor
+
+priv fn record(mut out: std.bytes.Bytes, cp: u32) {
+    out.push_byte(cell_width(cp).to_u8())
+    out.push_byte(if pictograph(cp) { 1 } else { 0 })
+    out.push_byte(if emoji_candidate(cp) { 1 } else { 0 })
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let out = std.bytes.Bytes.new()
+        for index in 0..1114112 {
+            record(mut out, index.to_u32())
+        }
+        record(mut out, 0x110000)
+        record(mut out, 0x80000000)
+        record(mut out, 0xffffffff)
+        for index in 0..256 {
+            out.push_byte(if plain_pair(index.to_u8()) { 1 } else { 0 })
+        }
+        try {
+            std.sys.Stdio.write_err_bytes(out)?
+        } catch { std.sys.IoError { .. } => { return 1u8 } }
+        0u8
+    }
+}

@@ -1,0 +1,7 @@
+.work/
+build/
+__pycache__/
+*.pyc
+*.profraw
+*.profdata
+.DS_Store

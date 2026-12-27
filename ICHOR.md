@@ -1,0 +1,107 @@
+# Using TALOS with ICHOR
+
+TALOS 0.4.0-rc1 was tested with [ICHOR at f95a260](https://github.com/Neky777/ichor/tree/f95a260a1602d658c54ad27a80e0aafa5ad07849)
+on Apple silicon. The CLI uses a Blood executable. The macOS app links
+`libichor.a` and uses the matching generated `ichor.h`. Rebuilding the CLI
+alone leaves the app unchanged.
+
+## Start from an ICHOR checkout
+
+Run these commands at the root of a trusted ICHOR checkout. They place
+TALOS alongside ICHOR. Both repositories require separate GitHub access.
+
+```sh
+export ICHOR="$(pwd -P)"
+git rev-parse HEAD
+gh repo clone Neky777/talos ../talos
+cd ../talos
+export BLOOD="$ICHOR/.work/toolchain/blood"
+"$BLOOD" --version
+./talos --version
+```
+
+If that toolchain is absent, set `BLOOD` to an absolute path to
+[Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23).
+Keep its bundled standard library alongside the executable. The tested
+Blood revision is `d1b78d0b`. Local toolchains and generated files are
+excluded from Git.
+
+Use Python 3.9+, Make, Apple Clang and LLVM. The tested setup uses
+Apple Clang 21 and Rust 1.100.1 with the `llvm-tools` component. For
+that Rust installation, the following selects the matching LLVM tools.
+
+```sh
+export TALOS_LLVM_BIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ {print $2}')/bin"
+"$TALOS_LLVM_BIN/opt" --version
+xcrun -find llvm-profdata
+make example
+```
+
+If the LLVM tools are missing from the Rust sysroot, install them with
+`rustup component add llvm-tools` or set `TALOS_LLVM_BIN` to a compatible
+LLVM bin directory. Library profiling also needs a matching profile
+runtime. See [library profiling](README.md#build-an-embeddable-library).
+
+## Build and check the engine without profiling
+
+Run the remaining commands from the TALOS root. Use a temporary copy of
+the current Blood sources so the upstream build writes outside ICHOR.
+
+```sh
+(
+set -e
+src="$(mktemp -d)"
+trap 'rm -rf "$src"' EXIT
+cp "$ICHOR"/*.blood "$src/"
+./talos build "$src" -o build/ichor
+printf 'TALOS\r\n' | build/ichor --cols 40 --rows 6 --json
+
+./talos build "$src" --emit staticlib --entry ichor \
+    --emit-header build/ichor.h -o build/libichor.a
+)
+clang -O2 -Ibuild "$ICHOR/tests/native.c" build/libichor.a -o build/ichor-native-test
+build/ichor-native-test
+make test
+make check-ichor ICHOR="$ICHOR"
+```
+
+The last command compares against Blood release on malformed and valid
+input, checks PTY and session behavior, and compares Unicode classifier
+outputs. It expects the optimized functions from the tested revision.
+If ICHOR has changed, inspect the compiler log and revalidate any changed
+matches. The code starts in [the driver](compiler/driver.py).
+
+## Build the profiled macOS app
+
+Use a clean ICHOR checkout and a logged-in graphical session on macOS 26+
+with Metal. Training runs the local program and verification opens
+disposable test windows. The fixtures command fetches pinned public
+benchmark inputs and checks their hashes.
+
+```sh
+make fixtures
+export RC_DIR="build/ichor-rc-$(git -C "$ICHOR" rev-parse --short HEAD)"
+make ichor-rc ICHOR="$ICHOR" RC_DIR="$RC_DIR"
+(cd "$RC_DIR" && shasum -a 256 -c SHA256SUMS)
+```
+
+Choose a fresh `RC_DIR` for each run. [The packaging script](bench/ichor_rc.py)
+links the measured archives in disposable git snapshots of ICHOR and checks
+both app bundles after extracting their ZIPs. It records the revision and
+compiler digest in `manifest.json`. The output is local and ad hoc signed.
+It leaves the installed app and ICHOR checkout untouched.
+
+For rollback, use the matching files under `$RC_DIR/rollback/` or pass
+`--no-flow` when building the CLI and library to select the 0.3 passes.
+Use ICHOR's own Makefile for a stock Blood baseline. TALOS uses Blood for
+language checks and LLVM for code generation. Keep ICHOR's existing
+`BLOOD` setting pointed at Blood.
+
+## What the measurements cover
+
+The [measurements and raw data](bench/flow.md) cover profiled builds.
+Across 13 replays the engine averaged 1.68× Blood release throughput,
+including the effects of profiling. Against profiled TALOS 0.3 the ratio
+was 1.03×. English CLDR took 3.3% longer. At 100 PTYs the relative echo
+latencies changed with background pacing. Recheck these cases on the
+target machine before making interactive performance claims.
