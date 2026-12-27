@@ -5,6 +5,7 @@ toolchain and source revisions recorded in each report.
 
 ## Unreleased
 
+- Lead the README with the profiled library comparison, its baseline and the full set of workloads.
 - Document a clean setup with Blood and LLVM installed outside the source trees.
 - Add the Apache 2.0 license for TALOS and document third-party components.
 - Include ICHOR's packaging inputs in each build snapshot. Copy available app notices alongside the standalone CLI and library.

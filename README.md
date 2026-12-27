@@ -17,6 +17,21 @@ It uses the Blood frontend and runtime, rewrites LLVM IR with passes
 written in Python, then uses LLVM to generate native executables and static
 libraries. The current version is **0.4.0-rc1**.
 
+## Performance on ICHOR
+
+Across 13 [ICHOR library replays](https://github.com/Neky777/ichor/tree/f95a260a1602d658c54ad27a80e0aafa5ad07849),
+the profiled TALOS build processed input **1.68× as fast** as the Blood
+release build on an Apple M1 Pro. This is the geometric mean of the
+per-workload ratios. Each bar starts at parity (1×).
+
+[![Library speedup by workload, from 1.38× for repaint to 2.37× for insert. The chart links to all measurements.](bench/replays.svg)](bench/flow.md#ichor-library)
+
+Against profiled TALOS 0.3, the geometric mean was **1.03×**. English CLDR
+took **3.3% longer**. These measurements cover terminal processing. For
+typing latency, see the separate [PTY experiment](bench/flow.md).
+
+[Method and tables](bench/flow.md) · [Raw samples](bench/results/v04-library-repeat.json) · [Reproduce](bench/README.md#how-to-repeat)
+
 ## Build a program
 
 Use Python 3.9+, [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
@@ -56,22 +71,6 @@ You can also run the compiler directly.
 printf 'a b' | build/escape
 # a%20b
 ```
-
-## Performance on ICHOR
-
-We compiled the same [terminal engine](https://github.com/Neky777/ichor/tree/f95a260a1602d658c54ad27a80e0aafa5ad07849)
-with Blood release defaults and with profiled TALOS. Each bar compares median
-processing time for one input stream, starting at parity (1×). The geometric
-mean across all 13 replays was **1.68×** on an Apple M1 Pro.
-
-[![Library speedup by workload, from 1.38× for repaint to 2.37× for insert. The chart links to all measurements.](bench/replays.svg)](bench/flow.md#ichor-library)
-
-The comparison includes profile feedback. Against profiled TALOS 0.3 the
-geometric mean was **1.03×**. English CLDR took **3.3% longer**. These
-measurements cover terminal processing. For typing latency, see the
-separate [PTY experiment](bench/flow.md).
-
-[Method and tables](bench/flow.md) · [Raw samples](bench/results/v04-library-repeat.json) · [Reproduce](bench/README.md#how-to-repeat)
 
 ## Control the optimizer
 
