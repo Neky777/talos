@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose a compiler improvement or new optimization.
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workload or build step and the current limitation.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How would we know it works?
+      description: A small Blood example or reproducible benchmark is helpful.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+TALOS
+Copyright 2026 Neky (https://github.com/Neky777)
+
+Created by Neky for the NEKYIA toolchain.
+https://github.com/Neky777/talos
+
+TALOS uses the Blood frontend and runtime and LLVM tools.
+See THIRD_PARTY.md for the upstream projects and benchmark inputs.

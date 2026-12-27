@@ -5,26 +5,26 @@ on Apple silicon. The CLI uses a Blood executable. The macOS app links
 `libichor.a` and uses the matching generated `ichor.h`. Rebuilding the CLI
 alone leaves the app unchanged.
 
-## Start from an ICHOR checkout
+## Prepare the toolchain
 
-Run these commands at the root of a trusted ICHOR checkout. They place
-TALOS alongside ICHOR. Both repositories require separate GitHub access.
+Run the following from the TALOS root. If you already have a trusted
+ICHOR checkout, set `ICHOR` to its absolute path and skip the clone.
+Place [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
+on `PATH` with its standard library beside it, or set `BLOOD` to the
+absolute path of the executable.
 
 ```sh
-export ICHOR="$(pwd -P)"
-git rev-parse HEAD
-gh repo clone Neky777/talos ../talos
-cd ../talos
-export BLOOD="$ICHOR/.work/toolchain/blood"
+git clone https://github.com/Neky777/ichor.git ../ichor
+export ICHOR="$(cd ../ichor && pwd -P)"
+git -C "$ICHOR" rev-parse HEAD
+export BLOOD="${BLOOD:-$(command -v blood)}"
 "$BLOOD" --version
 ./talos --version
 ```
 
-If that toolchain is absent, set `BLOOD` to an absolute path to
-[Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23).
-Keep its bundled standard library alongside the executable. The tested
-Blood revision is `d1b78d0b`. Local toolchains and generated files are
-excluded from Git.
+The [recorded performance results](bench/flow.md) use ICHOR `f95a260`
+and Blood `d1b78d0b`. For a current build, keep the default branch and
+record the commit you tested.
 
 Use Python 3.9+, Make, Apple Clang and LLVM. The tested setup uses
 Apple Clang 21 and Rust 1.100.1 with the `llvm-tools` component. For
@@ -89,7 +89,9 @@ Choose a fresh `RC_DIR` for each run. [The packaging script](bench/ichor_rc.py)
 links the measured archives in disposable git snapshots of ICHOR and checks
 both app bundles after extracting their ZIPs. It records the revision and
 compiler digest in `manifest.json`. The output is local and ad hoc signed.
-It leaves the installed app and ICHOR checkout untouched.
+Current ICHOR builds include their license notices in the app and next
+to the command-line artifacts in `Licenses/`. Older checkouts can predate
+these notices. The installed app and ICHOR checkout stay untouched.
 
 For rollback, use the matching files under `$RC_DIR/rollback/` or pass
 `--no-flow` when building the CLI and library to select the 0.3 passes.

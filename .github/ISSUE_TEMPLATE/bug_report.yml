@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a build failure, incorrect result or compiler regression.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use synthetic data. For sensitive issues, read [the security policy](https://github.com/Neky777/talos/blob/main/SECURITY.md) before posting.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: TALOS commit, OS, CPU and versions of Blood, LLVM and Clang.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Include a small Blood example, command, flags and synthetic input. Omit private source.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: How does the output compare to upstream Blood? Does disabling a pass change it?
+    validations:
+      required: true

@@ -1,7 +1,7 @@
 # TALOS 0.2 runtime measurements
 
-This report preserves the 0.2 experiment. The current scripts measure
-[0.3](text.md), including a fresh build of the 0.2 configuration.
+This report preserves the 0.2 experiment. The [current measurements](flow.md) compare 0.4 with 0.3. See the
+[0.3 report](text.md) for the comparison with 0.2.
 The commands and switch names below refer to the 0.2 driver.
 
 [Library samples](results/v02-library.json) · [CLI samples and sizes](results/v02-cli.json) · [Original 0.1 results and fixture sources](README.md)

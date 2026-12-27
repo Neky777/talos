@@ -107,6 +107,10 @@ def package(snapshot, dest, variant, build):
     app = dest / 'ICHOR.app'
     shutil.copytree(work / app.name, app, symlinks=True)
     run(['codesign', '--verify', '--strict', app])
+    # Keep the CLI, library and header together with the same notices as the app.
+    notices = app / 'Contents/Resources/Licenses'
+    if notices.is_dir():
+        shutil.copytree(notices, dest / 'Licenses')
     archive = dest / 'ICHOR-macOS-arm64.zip'
     run(['ditto', '-c', '-k', '--keepParent', app, archive])
     unpacked = snapshot / 'unpacked'
@@ -134,9 +138,8 @@ def main():
         parser.error(f'{dest} already exists. Use a new --output directory.')
     revision = read(['git', '-C', source, 'rev-parse', 'HEAD'])
     builds = artifacts(source, revision, args.baseline, args.repeat)
-    archive = subprocess.check_output(['git', '-C', source, 'archive', revision, '--',
-                                       '*.blood', 'Makefile', 'macos', 'tests', 'scripts',
-                                       'brand/aion/ICHOR-Aion.icns'])
+    # Build the complete tracked tree, including the app's artwork and license inputs.
+    archive = subprocess.check_output(['git', '-C', source, 'archive', '--format=tar', revision])
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix='.ichor-rc-') as d:
         tmp = Path(d)
