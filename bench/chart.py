@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import geometric_mean, median
 
 bench = Path(__file__).resolve().parent
-series = json.loads((bench / "results/v04-rc3-library-repeat.json").read_text())
+series = json.loads((bench / "results/v05-library-repeat.json").read_text())
 
 
 def ratio(case):
@@ -28,10 +28,10 @@ svg = ['''<svg xmlns="http://www.w3.org/2000/svg" width="960" height="556" viewB
 
 
 def x(value):
-    return 158 + 444 * (value - 1)
+    return 158 + 330 * (value - 1)
 
 
-for value in (1, 1.5, 2, 2.5):
+for value in (1, 1.5, 2, 2.5, 3):
     p = x(value)
     svg.append(f'<path stroke="#303237" d="M{p} 108V480"/>')
     svg.append(f'<text x="{p}" y="92" text-anchor="middle" fill="#b8bbc4">{value:.1f}×</text>')

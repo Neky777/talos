@@ -3,6 +3,12 @@
 This file tracks development milestones. Measurements refer to the
 toolchain and source revisions recorded in each report.
 
+## 0.5.0 · 2026-12-28
+
+- Support Blood 0.0.25 and [ICHOR 0.13](bench/v05.md). Emit textual LLVM IR directly from the static library linker when rewriting it.
+- Add `--train-weight` for per-input profile counts without duplicate executions. Merge only fresh counters for the corresponding input.
+- Check moved rows, shared storage, shifts and widening against a stock Blood build. Keep the existing ownership guards and fallback paths.
+
 ## 0.4.0-rc3
 
 - Widen four accepted bytes at a time when the compiler proves that the

@@ -9,52 +9,54 @@
 <text x="922" y="46" text-anchor="end" fill="#b8bbc4">Apple M1 Pro</text>
 <path stroke="#303237" d="M158 108V480"/>
 <text x="158" y="92" text-anchor="middle" fill="#b8bbc4">1.0×</text>
-<path stroke="#303237" d="M380.0 108V480"/>
-<text x="380.0" y="92" text-anchor="middle" fill="#b8bbc4">1.5×</text>
-<path stroke="#303237" d="M602 108V480"/>
-<text x="602" y="92" text-anchor="middle" fill="#b8bbc4">2.0×</text>
-<path stroke="#303237" d="M824.0 108V480"/>
-<text x="824.0" y="92" text-anchor="middle" fill="#b8bbc4">2.5×</text>
+<path stroke="#303237" d="M323.0 108V480"/>
+<text x="323.0" y="92" text-anchor="middle" fill="#b8bbc4">1.5×</text>
+<path stroke="#303237" d="M488 108V480"/>
+<text x="488" y="92" text-anchor="middle" fill="#b8bbc4">2.0×</text>
+<path stroke="#303237" d="M653.0 108V480"/>
+<text x="653.0" y="92" text-anchor="middle" fill="#b8bbc4">2.5×</text>
+<path stroke="#303237" d="M818 108V480"/>
+<text x="818" y="92" text-anchor="middle" fill="#b8bbc4">3.0×</text>
 <text x="38" y="131">insert</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 126H807.31"/>
-<text x="922" y="131" text-anchor="end">2.46×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 126H789.37"/>
+<text x="922" y="131" text-anchor="end">2.91×</text>
 <text x="38" y="159">delete</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 154H783.83"/>
-<text x="922" y="159" text-anchor="end">2.41×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 154H754.25"/>
+<text x="922" y="159" text-anchor="end">2.81×</text>
 <text x="38" y="187">cldr-hi</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 182H734.62"/>
-<text x="922" y="187" text-anchor="end">2.30×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 182H583.24"/>
+<text x="922" y="187" text-anchor="end">2.29×</text>
 <text x="38" y="215">cldr-10</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 210H633.95"/>
-<text x="922" y="215" text-anchor="end">2.07×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 210H512.97"/>
+<text x="922" y="215" text-anchor="end">2.08×</text>
 <text x="38" y="243">erase</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 238H514.64"/>
-<text x="922" y="243" text-anchor="end">1.80×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 238H438.02"/>
+<text x="922" y="243" text-anchor="end">1.85×</text>
 <text x="38" y="271">mixed</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 266H448.64"/>
-<text x="922" y="271" text-anchor="end">1.65×</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 266H374.80"/>
+<text x="922" y="271" text-anchor="end">1.66×</text>
 <text x="38" y="299">cldr-en</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 294H393.96"/>
-<text x="922" y="299" text-anchor="end">1.53×</text>
-<text x="38" y="327">cldr-ru</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 322H380.63"/>
-<text x="922" y="327" text-anchor="end">1.50×</text>
-<text x="38" y="355">agent</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 350H360.79"/>
-<text x="922" y="355" text-anchor="end">1.46×</text>
-<text x="38" y="383">russian</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 378H349.64"/>
+<path stroke="#ffd067" stroke-width="8" d="M158 294H366.54"/>
+<text x="922" y="299" text-anchor="end">1.63×</text>
+<text x="38" y="327">agent</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 322H324.74"/>
+<text x="922" y="327" text-anchor="end">1.51×</text>
+<text x="38" y="355">progress</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 350H316.36"/>
+<text x="922" y="355" text-anchor="end">1.48×</text>
+<text x="38" y="383">cldr-ru</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 378H299.33"/>
 <text x="922" y="383" text-anchor="end">1.43×</text>
-<text x="38" y="411">progress</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 406H330.11"/>
-<text x="922" y="411" text-anchor="end">1.39×</text>
-<text x="38" y="439">scroll</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 434H324.67"/>
-<text x="922" y="439" text-anchor="end">1.38×</text>
-<text x="38" y="467">repaint</text>
-<path stroke="#ffd067" stroke-width="8" d="M158 462H308.04"/>
-<text x="922" y="467" text-anchor="end">1.34×</text>
+<text x="38" y="411">russian</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 406H292.90"/>
+<text x="922" y="411" text-anchor="end">1.41×</text>
+<text x="38" y="439">repaint</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 434H286.62"/>
+<text x="922" y="439" text-anchor="end">1.39×</text>
+<text x="38" y="467">scroll</text>
+<path stroke="#ffd067" stroke-width="8" d="M158 462H260.55"/>
+<text x="922" y="467" text-anchor="end">1.31×</text>
 <path stroke="#303237" d="M38 496H922"/>
-<text x="38" y="531" fill="#b8bbc4">Blood release / TALOS 0.4.0-rc3 profiled  ·  21 runs</text>
-<text x="922" y="531" text-anchor="end">Geometric mean  1.71×</text>
+<text x="38" y="531" fill="#b8bbc4">Blood release / TALOS 0.5.0 profiled  ·  21 runs</text>
+<text x="922" y="531" text-anchor="end">Geometric mean  1.76×</text>
 </g></svg>

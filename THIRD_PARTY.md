@@ -5,7 +5,7 @@ tools, examples and documentation. Dependencies and data keep their upstream ter
 
 ## Compiler and output
 
-- [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23) supplies the
+- [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25) supplies the
   frontend, standard library and runtime. The compiler archive ships its MIT
   `LICENSE`, `THIRD-PARTY-NOTICES.md` and `UNICODE-LICENSE.txt`.
 - [LLVM](https://llvm.org/docs/DeveloperPolicy.html#license) supplies tools including

@@ -1,6 +1,6 @@
 # Using TALOS with ICHOR
 
-TALOS 0.4.0-rc3 was tested with [ICHOR at 7766dba](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267)
+TALOS 0.5.0 was tested with [ICHOR 0.13 at e80ecc6](https://github.com/Neky777/ichor/tree/e80ecc64ab2ec77d4d0276e3eb8cbdb2e61ea174)
 on Apple silicon. The CLI uses a Blood executable. The macOS app links
 `libichor.a` and uses the matching generated `ichor.h`. Rebuilding the CLI
 alone leaves the app unchanged.
@@ -9,14 +9,14 @@ alone leaves the app unchanged.
 
 Run the following from the TALOS root. If you already have a trusted
 ICHOR checkout, set `ICHOR` to its absolute path and skip the clone.
-Place [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
+Place [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
 on `PATH` with its standard library beside it, or set `BLOOD` to the
 absolute path of the executable.
 
 ```sh
 git clone https://github.com/Neky777/ichor.git ../ichor
 export ICHOR="$(cd ../ichor && pwd -P)"
-git -C "$ICHOR" rev-parse HEAD
+git -C "$ICHOR" checkout --detach e80ecc64ab2ec77d4d0276e3eb8cbdb2e61ea174
 export BLOOD="${BLOOD:-$(command -v blood)}"
 "$BLOOD" --version
 ./talos --version
@@ -69,7 +69,7 @@ The last command compares against Blood release on malformed and valid
 input, checks PTY and session behavior, and compares Unicode classifier
 outputs. It requires buffer versioning on the original row writer or
 checks the emitted IR for a single mutable borrow outside the loops on
-ICHOR 0.12. The compiler now checks a mutable slice before widening the
+ICHOR 0.12 and 0.13. The compiler now checks a mutable slice before widening the
 ASCII prefix of a row. The separate flow fixture still exercises both ownership paths.
 If ICHOR has changed, inspect the compiler log and revalidate any changed
 matches. The code starts in [the driver](compiler/driver.py).
@@ -104,7 +104,11 @@ language checks and LLVM for code generation. Keep ICHOR's existing
 
 ## What the measurements cover
 
-On [the current rc3 build](bench/rc3.md), profiled library throughput
+[TALOS 0.5 on ICHOR 0.13](bench/v05.md) measured 1.76× stock Blood
+release throughput across 13 library replays. The recipe keeps all five
+training weights equal. It holds out the synthetic agent stream.
+
+On [the earlier rc3 build](bench/rc3.md), profiled library throughput
 was 1.71× the Blood release baseline across 13 replays. Both TALOS
 configurations produced identical static archives.
 

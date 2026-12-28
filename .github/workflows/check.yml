@@ -23,14 +23,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify and unpack Blood 0.0.23
+      - name: Verify and unpack Blood 0.0.25
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           curl --fail --location --silent --show-error --retry 3 --max-time 240 \
-            https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-macos-arm64.tar.gz -o blood.tar.gz
-          echo 'f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355  blood.tar.gz' | shasum -a 256 -c -
+            https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-macos-arm64.tar.gz -o blood.tar.gz
+          echo 'd480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566  blood.tar.gz' | shasum -a 256 -c -
           mkdir blood-tools
           tar -xzf blood.tar.gz -C blood-tools
           "$PWD/blood-tools/blood" --version

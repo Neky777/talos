@@ -15,30 +15,23 @@
 TALOS is an experimental optimizing compiler for **Blood on Apple silicon**.
 It uses the Blood frontend and runtime, rewrites LLVM IR with passes
 written in Python, then uses LLVM to generate native executables and static
-libraries. The current version is **0.4.0-rc3**.
+libraries. The current version is **0.5.0**.
 
 ## Performance on ICHOR
 
-**Build time.** On an M1 Pro, rc3 built the unprofiled ICHOR 0.12 static
-library in **3.653 s**, down from **4.891 s** with rc1. Each compiler produced
-a stable archive. Both headers matched and both builds passed native tests.
-[Reproduce the comparison](bench/README.md#library-build-time) ·
-[Individual runs](bench/results/v04-rc3-build.json)
+On an Apple M1 Pro, the profiled library processed 100,000 synthetic agent
+updates in **18.64 ms**. The same ICHOR 0.13 source built with Blood 0.0.25
+release defaults took **28.06 ms**. Across 13 workloads, the geometric mean
+speedup was **1.76×**. Each bar starts at parity (1×).
 
-**Runtime.** Across 13 [ICHOR 0.12 library replays](https://github.com/Neky777/ichor/tree/7766dba30ff4741ed963da7a39584cb3f1f06267),
-the profiled TALOS build processed input **1.71× as fast** as the Blood
-release build on the same machine. This is the geometric mean of the
-per-workload ratios. Each bar starts at parity (1×).
+[![ICHOR library throughput ratios, from 1.31× for scroll to 2.91× for insert.](bench/replays.svg)](bench/v05.md)
 
-[![Library throughput ratios, from 1.34× for repaint to 2.46× for insert.](bench/replays.svg)](bench/rc3.md)
-
-The benchmark measures terminal processing. It includes profile feedback.
-The two TALOS configurations produced the same archive on this engine.
-[Method and tables](bench/rc3.md) · [Raw samples](bench/results/v04-rc3-library-repeat.json) · [Compare rc2 and rc3](bench/rc3.md#same-engine-two-compilers)
+The C host measures parsing and screen updates in memory. These ratios include
+profile feedback. [Measurements](bench/v05.md) · [Raw samples](bench/results/v05-library-repeat.json) · [Earlier results](bench/rc3.md)
 
 ## Build a program
 
-Use Python 3.9+, [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23)
+Use Python 3.9+, [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
 with its bundled standard library, Apple Clang and LLVM tools. The example
 uses Make. Python's standard library is sufficient.
 
@@ -66,7 +59,7 @@ installs the LLVM tools for the active toolchain.
 TALOS finds Blood through `--blood`, `BLOOD`, `.work/toolchain/blood` or
 `PATH`, in that order. It looks for `llvm-link` and `opt` in
 `TALOS_LLVM_BIN`, on PATH or in the active Rust toolchain's LLVM tools.
-Static libraries also use `llvm-ar`, `llvm-dis` and `llc`.
+Static libraries also use `llvm-ar` and `llc`. The test suite uses `llvm-dis`.
 
 You can also run the compiler directly.
 
@@ -107,6 +100,20 @@ printf 'sample input' > build/train.txt
 ./talos build examples/escape --train build/train.txt -o build/escape
 printf 'Код + 42' | build/escape
 ```
+
+To favor one workload without repeating program side effects, give each
+`--train` a weight from 1 through 1000, in input order. With no weights,
+all inputs count equally. This also works with a static library harness.
+
+```sh
+printf 'https://example.org/a b' > build/url.txt
+./talos build examples/escape -o build/escape \
+    --train build/train.txt --train-weight 1 \
+    --train build/url.txt --train-weight 3
+```
+
+The instrumented program runs twice here. The profile merger gives the
+second input three times its original counter values.
 
 Pass runtime arguments individually, for example `--arg=--json --arg=--cols
 --arg=120`. Use `--timeout` for the per-input limit in seconds. Override the

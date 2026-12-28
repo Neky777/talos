@@ -14,7 +14,7 @@ from . import flow, loops, specialize, stack, text
 from .tables import rewrite_units as rewrite_tables
 from .units import edit
 
-VERSION = '0.4.0-rc3'
+VERSION = '0.5.0'
 
 
 def run(argv, **kwargs):
@@ -123,6 +123,7 @@ def optimize_units(args, units):
 
 
 def collect(args, package, root, train, tool):
+    inputs = []
     for i, path in enumerate(args.train):
         env = dict(os.environ, LLVM_PROFILE_FILE=str(root / f'run-{i}-%m.profraw'))
         with path.open('rb') as src, tempfile.TemporaryFile() as log:
@@ -133,10 +134,16 @@ def collect(args, package, root, train, tool):
                 log.seek(0)
                 sys.stderr.buffer.write(log.read(4096))
                 raise
-        if not list(root.glob(f'run-{i}-*.profraw')):
+        profiles = sorted(root.glob(f'run-{i}-*.profraw'))
+        if not profiles:
             raise ValueError(f'Profile missing after training on {path}')
+        # Merge counters, not extra training runs. Keep every module emitted
+        # by this input and exclude unrelated profiles from the directory.
+        weight = args.train_weight[i] if args.train_weight else 1
+        for profile in profiles:
+            inputs.append(profile if weight == 1 else f'--weighted-input={weight},{profile}')
     profdata = root / 'pgo.profdata'
-    run([tool, 'merge', '-o', profdata, *sorted(root.glob('*.profraw'))])
+    run([tool, 'merge', '-o', profdata, *inputs])
     return profdata
 
 
@@ -166,13 +173,13 @@ def library(args, root, package, output):
         flags = ['--emit-header', generated]
     run([args.blood, 'build', args.entry, '--release', '--emit', 'staticlib',
          '--opt', '0', '--lto', 'full', *flags, '-o', root / 'input.a'], cwd=package)
-    linked = root / 'linked.bc'
-    run([llvm / 'llvm-link', root / 'input.a', '-o', linked])
-    if not (args.no_loops and args.no_text and args.no_stack and args.no_specialize and args.no_flow):
-        raw = root / 'raw.ll'
-        run([llvm / 'llvm-dis', linked, '-o', raw])
-        optimize_shards(args, [raw])
-        linked = raw
+    rewrite = not (args.no_loops and args.no_text and args.no_stack and args.no_specialize and args.no_flow)
+    # The passes edit textual IR. Ask the linker to emit it directly.
+    linked = root / ('linked.ll' if rewrite else 'linked.bc')
+    output_format = ['-S'] if rewrite else []
+    run([llvm / 'llvm-link', *output_format, root / 'input.a', '-o', linked])
+    if rewrite:
+        optimize_shards(args, [linked])
     ir = root / 'library.ll'
     run([llvm / 'opt', '-passes=verify,function(sroa,early-cse)', '-S', linked, '-o', ir])
     if not args.no_tables:
@@ -231,6 +238,11 @@ def build(args):
         raise ValueError('--harness requires --train')
     if args.arg and not args.train:
         raise ValueError('--arg is for --train')
+    if args.train_weight:
+        if len(args.train_weight) != len(args.train):
+            raise ValueError('Supply one --train-weight per --train input, in order')
+        if any(not 1 <= w <= 1000 for w in args.train_weight):
+            raise ValueError('--train-weight must be between 1 and 1000')
     if any(not path.is_file() for path in args.train):
         raise ValueError('Each --train must be a regular input file')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -280,6 +292,8 @@ def main():
     build_cmd.add_argument('-j', '--jobs', type=int, default=min(6, os.cpu_count() or 1))
     build_cmd.add_argument('--train', type=Path, action='append', default=[], metavar='FILE',
                            help='run the instrumented program with FILE on stdin, repeatable')
+    build_cmd.add_argument('--train-weight', type=int, action='append', default=[], metavar='N',
+                           help='relative profile count (1..1000), one per --train in order')
     build_cmd.add_argument('--arg', action='append', default=[], help='training program argument')
     build_cmd.add_argument('--timeout', type=float, default=60, help='seconds per training input')
     build_cmd.add_argument('--no-loops', action='store_true', help='disable bulk vector copy, map, fill and shift')
